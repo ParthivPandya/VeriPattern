@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
 from sklearn.linear_model import LogisticRegression
 
 import veripattern
@@ -231,7 +230,8 @@ def test_p2_v012_universal_schema_model_registry_tracking_and_ci_templates(tmp_p
     assert captured["artifacts"] == str(bundle_dir)
     assert "trainguard/vp_framework" in captured["wandb"]
 
-    # GitLab CI & Azure DevOps templates parse cleanly as YAML
+    # GitLab CI & Azure DevOps templates parse cleanly as YAML (PyYAML is optional in bare-wheel installs)
+    yaml = pytest.importorskip("yaml")
     gl = yaml.safe_load((ROOT / "templates" / "ci" / "gitlab-ci-veripattern.yml").read_text(encoding="utf-8"))
     az = yaml.safe_load((ROOT / "templates" / "ci" / "azure-pipelines-veripattern.yml").read_text(encoding="utf-8"))
     assert "veripattern-model-gate" in gl
