@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 
 import numpy as np
@@ -11,10 +12,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression, Ridge
-from typer.testing import CliRunner
 
 import veripattern
-from veripattern.cli.main import app as cli_app
 from veripattern.evidence import MODEL_EVIDENCE_REQUIRED_FILES, verify_evidence_bundle
 from veripattern.registry import ExperimentRegistry
 from veripattern.trainguard import (
@@ -257,14 +256,19 @@ required_checks = ["unseen_data", "baseline_comparison", "overfit_memorization",
     dec_nosig = evaluate_model_gate(ev_dir, config=cfg_path, public_pem=None)
     assert dec_nosig.allowed is False
 
-    runner = CliRunner()
-    res_v = runner.invoke(cli_app, ["model", "verify", str(ev_dir), "--public-key", str(pub_path)])
-    assert res_v.exit_code == 0, res_v.output
+    if importlib.util.find_spec("typer") is not None:
+        from typer.testing import CliRunner
 
-    res_g = runner.invoke(cli_app, ["model", "gate", str(ev_dir), "--config", str(cfg_path), "--public-key", str(pub_path)])
-    assert res_g.exit_code == 0, res_g.output
-    payload = json.loads(res_g.output)
-    assert payload["allowed"] is True
+        from veripattern.cli.main import app as cli_app
+
+        runner = CliRunner()
+        res_v = runner.invoke(cli_app, ["model", "verify", str(ev_dir), "--public-key", str(pub_path)])
+        assert res_v.exit_code == 0, res_v.output
+
+        res_g = runner.invoke(cli_app, ["model", "gate", str(ev_dir), "--config", str(cfg_path), "--public-key", str(pub_path)])
+        assert res_g.exit_code == 0, res_g.output
+        payload = json.loads(res_g.output)
+        assert payload["allowed"] is True
 
 
 def test_automl_llm_and_paradigm_validators(tmp_path):
