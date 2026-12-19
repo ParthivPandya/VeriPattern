@@ -27,7 +27,148 @@ from veripattern import (
 )
 from veripattern.adapters.integrations import log_audit_to_mlflow, log_audit_to_wandb
 from veripattern.adapters.ml_frameworks import HFTrainerLeakageCallback, PyTorchLightningLeakageCallback
+from veripattern.audit.checks import AuditFold, FoldContract
+from veripattern.audit.comparison import compare_findings
+from veripattern.leakage.auditor import LeakageCheckResult
 from veripattern.pytest_plugin import pytest_addoption
+
+
+def test_opt_in_point_in_time_contract_checks_joined_train_and_holdout():
+    df = pd.DataFrame({
+        "income": [100, 230, 400, 500],
+        "prediction": pd.date_range("2025-01-03", periods=4, freq="2D", tz="UTC"),
+        "posted": pd.date_range("2025-01-01", periods=4, tz="UTC"),
+        "end": pd.date_range("2025-01-04", periods=4, freq="2D", tz="UTC"),
+    })
+    train, test = df.iloc[:2], df.iloc[2:].copy()
+    opts = {"timestamp": "prediction", "feature_available_at": {"income": "posted"}, "label_end_times": "end"}
+    report = audit(train, test_data=test, **opts)
+    assert next(c for c in report.leakage_report.checks if c.check_id == "point_in_time_contract").status == "pass"
+    assert report.feature_count == 1
+    crossing = train.copy()
+    crossing.loc[1, "end"] = test.loc[2, "prediction"]
+    report = audit(crossing, test_data=test, **opts)
+    finding = next(c for c in report.leakage_report.checks if c.check_id == "point_in_time_contract")
+    assert finding.evidence["violation_counts"]["train.label_overlaps_holdout"] == 1
+    test.loc[2, "posted"] = pd.Timestamp("2025-02-01", tz="UTC")
+    report = audit(train, test_data=test, **opts)
+    finding = next(c for c in report.leakage_report.checks if c.check_id == "point_in_time_contract")
+    assert report.has_failures and finding.taxonomy_id == "L2"
+    assert finding.evidence["violation_counts"]["holdout.income.after_prediction"] == 1
+    report = audit(train, test_data=test.drop(columns="posted"), **opts)
+    assert next(c for c in report.leakage_report.checks if c.check_id == "point_in_time_contract").status == "not_evaluated"
+
+
+def test_opt_in_interaction_screen_warns_on_xor_without_claiming_leakage():
+    rng = np.random.default_rng(42)
+    bits = rng.integers(0, 2, size=(240, 2))
+    df = pd.DataFrame({"first": bits[:, 0], "second": bits[:, 1], "noise": rng.normal(size=240)})
+    y = bits[:, 0] ^ bits[:, 1]
+    opts = {"interaction_features": ["first", "second"], "non_temporal": True}
+    report = audit(df, y, independent_entities=True, **opts)
+    finding = next(c for c in report.leakage_report.checks if c.check_id == "interaction_proxy")
+    assert finding.status == "warn"
+    assert finding.evidence["flagged_pairs"][0]["features"] == ["first", "second"]
+    report = audit(df, y, **opts)
+    assert next(c for c in report.leakage_report.checks if c.check_id == "interaction_proxy").status == "not_evaluated"
+
+
+def test_actual_fold_contract_preserves_positions_and_reports_actionable_evidence():
+    df = pd.DataFrame({
+        "at": pd.to_datetime(["2025-01-03", "2025-01-01", "2025-01-02", "2025-01-04"]),
+        "posted": pd.to_datetime(["2025-01-03", "2025-01-02", "2025-01-02", "2025-01-04"]),
+        "end": pd.to_datetime(["2025-01-03", "2025-01-02", "2025-01-02", None]),
+        "entity": ["a", "b", "b", "a"], "amount": [4, 9, 2, 1],
+    }, index=[20, 40, 60, 80])
+    opts = {"timestamp": "at", "groups": "entity", "sort_timestamps": True}
+    contract = FoldContract(folds=[AuditFold(name="actual", train=[1], validation=[2, 3])],
+                            feature_available_at={"amount": "posted"}, label_end_column="end")
+    report = audit(df, fold_contract=contract, **opts)
+    check = next(c for c in report.leakage_report.checks if c.check_id == "fold_boundary_contract")
+    fold = check.evidence["folds"][0]
+    assert check.status == "fail"
+    assert fold["violations"]["shared_entities"] == 1
+    assert fold["violations"]["training_rows_at_or_after_validation"] == 0
+    assert fold["violations"]["train.label_overlaps_holdout"] == 1
+    assert fold["diagnoses"][0]["feature"] == "amount"
+    assert fold["diagnoses"][0]["late_fraction"] == 1
+    assert fold["missing_inputs"] == ["holdout.end:invalid"]
+    with pytest.raises(ValueError, match="out-of-range"):
+        audit(df, fold_contract=FoldContract(folds=[AuditFold(name="bad", train=[0], validation=[4])]), **opts)
+    with pytest.raises(ValueError, match="target cannot"):
+        audit(df, target="amount", fold_contract=contract, **opts)
+
+
+def test_compare_missing_waived_and_worsened_findings():
+    old = LeakageCheckResult(check_id="one", name="One", status="fail", severity="high", plain_language_explanation="One violation.",
+                             evidence={"violation_counts": {"fold": 1}})
+    for update, expected in (
+        ({"status": "not_evaluated"}, "unverified"),
+        ({"status": "warn", "suppressed": True}, "waived"),
+        ({"severity": "medium", "evidence": {"violation_counts": {"fold": 2}}}, "worsened"),
+        ({"missing_inputs": ["end"]}, "changed"),
+        ({"status": "pass", "evidence": {"violation_counts": {}}}, "unverified"),
+        ({"status": "pass"}, "resolved"),
+    ):
+        assert compare_findings([old], [old.model_copy(update=update)])[0].change == expected
+
+
+def test_cli_baseline_allows_unchanged_but_blocks_worsened_and_incomplete(tmp_path):
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from veripattern.cli.main import app
+
+    source, folds, baseline, current = [tmp_path / name for name in ("data.csv", "folds.json", "old.json", "new.json")]
+    pd.DataFrame({"customer": ["a", "b", "a", "b"], "amount": [1, 3, 5, 6]}).to_csv(source, index=False)
+    runner = CliRunner()
+    gate = ["gate", str(source), "--groups", "customer", "--fold-contract", str(folds), "--non-temporal"]
+    folds.write_text('{"folds":[{"name":"f","train":[0,1],"validation":[2]}]}', encoding="utf-8")
+    assert runner.invoke(app, [*gate, "--out", str(baseline), "--report-only"]).exit_code == 0
+    assert runner.invoke(app, [*gate, "--baseline", str(baseline)]).exit_code == 0
+    assert runner.invoke(app, [*gate, "--baseline", str(baseline), "--fail-on-incomplete"]).exit_code == 1
+    folds.write_text('{"folds":[{"name":"f","train":[0,1],"validation":[2,3]}]}', encoding="utf-8")
+    assert runner.invoke(app, [*gate, "--baseline", str(baseline), "--out", str(current)]).exit_code == 1
+    changes = tmp_path / "diff.json"
+    result = runner.invoke(app, ["audit-diff", str(baseline), str(current), "--out", str(changes)])
+    assert result.exit_code == 0
+    assert [(c["check_id"], c["change"]) for c in json.loads(changes.read_text(encoding="utf-8"))] == [
+        ("fold_boundary_contract", "worsened"),
+    ]
+
+
+def test_gate_rejects_misspelled_inputs_even_in_report_only_mode(tmp_path):
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from veripattern.cli.main import app
+
+    source = tmp_path / "train.csv"
+    pd.DataFrame({"target": [0, 1], "x": [2, 1]}).to_csv(source, index=False)
+    for flag in "--target", "--groups", "--timestamp":
+        result = CliRunner().invoke(app, ["gate", str(source), flag, "not_a_column", "--report-only"])
+        assert result.exit_code == 2
+        assert "does not exist" in result.output
+
+
+def test_gate_blocks_shared_temporal_boundary(tmp_path):
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from veripattern.cli.main import app
+
+    train, test = tmp_path / "train.csv", tmp_path / "test.csv"
+    pd.DataFrame({"ts": ["2025-01-01", "2025-01-02"], "x": [2, 1]}).to_csv(train, index=False)
+    pd.DataFrame({"ts": ["2025-01-02", "2025-01-03"], "x": [4, 3]}).to_csv(test, index=False)
+    out = tmp_path / "report.json"
+    result = CliRunner().invoke(app, ["gate", str(train), "--test-data", str(test), "--timestamp", "ts", "--out", str(out)])
+    assert result.exit_code == 1
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert "Holdout timestamps must start strictly after training timestamps." in report["blocking_reasons"]
+    baseline = CliRunner().invoke(app, ["gate", str(train), "--test-data", str(test), "--timestamp", "ts",
+                                        "--baseline", str(out)])
+    assert baseline.exit_code == 1
+    assert "Holdout timestamps must start strictly after training timestamps." in baseline.output
 
 
 class _StatefulMemorizingEncoder(BaseEstimator, TransformerMixin):

@@ -68,7 +68,10 @@ LEAKAGE_TAXONOMY: dict[str, LeakageTaxonomyCategory] = {
 
 CHECK_TO_TAXONOMY_ID: dict[str, str] = {
     "target_leakage": "L1",
+    "interaction_proxy": "L1",
     "future_leakage": "L2",
+    "point_in_time_contract": "L2",
+    "fold_boundary_contract": "L7",
     "horizon_contamination": "L2",
     "global_preprocessing_leakage": "L3",
     "feature_selection_leakage": "L4",

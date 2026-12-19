@@ -2,6 +2,24 @@
 
 > **Transparency Statement:** All case studies below use **public datasets, standard-library codebases, or deterministic synthetic simulations** reproducible via commands in this repository. No unverified commercial pilot customers or proprietary numbers are claimed.
 
+## When fixing the evaluation lowers the score
+
+These are maintainer-run synthetic examples, not customer or production results.
+The same five folds used for scoring are supplied to the auditor as explicit row
+positions. The scores are means across the five validation folds (seed 42,
+scikit-learn 1.8.0).
+
+| Workflow | Misleading score | What the audit found | Correction | Corrected score |
+|---|---:|---|---|---:|
+| Predict for unseen customers | Accuracy **1.0000** | All five stratified row-wise folds shared customers with training, letting the model memorize their labels. | Keep the same logistic regression pipeline and use `GroupKFold` by customer. The fold finding is resolved. | **0.5775** |
+| Forecast next-day demand | R² **0.9998** | All five chronological folds used tomorrow's `sensor_reading` before it arrived; each also included a training label ending at the validation boundary. | Rebuild `sensor_reading` from the last available measurement and purge training labels whose windows reach validation. The same contract now passes. | **0.0876** |
+
+```bash
+python examples/leakage_case_studies.py --output leakage-case-studies.json
+```
+
+The JSON includes the before/after scores, counts by fold, and the report diff.
+
 ---
 
 ## Case Study 1 — Chronological Sensor Motif Validation & Cross-Plant Transfer (`Plant A → B → C`)

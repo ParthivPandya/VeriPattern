@@ -34,6 +34,60 @@ from veripattern.trainguard.contracts import (
 from veripattern.trainguard.monitoring import TrainingMonitor
 from veripattern.trainguard.verifier import ModelLearningVerifier, _compute_score
 
+_TEMPORAL_SPLITS = {"walk_forward", "purged_walk_forward", "sliding_walk_forward", "panel_walk_forward"}
+
+
+def _split_metadata(values: Any, rows: int, name: str, *, temporal: bool = False, ordered: bool = True) -> np.ndarray | None:
+    if values is None:
+        return None
+    vector = np.asarray(values)
+    if vector.ndim != 1 or len(vector) != rows or pd.isna(vector).any():
+        raise ValueError(f"{name} must supply one non-missing value per row.")
+    if temporal:
+        times = pd.to_datetime(vector, errors="raise", utc=True)
+        if not ordered:
+            return times.to_numpy()
+        if not times.is_monotonic_increasing:
+            raise ValueError(f"{name} must be sorted chronologically.")
+        return times.to_numpy()
+    return vector
+
+
+def _check_split_boundary(
+    earlier_times: np.ndarray | None,
+    later_times: np.ndarray | None,
+    earlier_groups: np.ndarray | None,
+    later_groups: np.ndarray | None,
+    *,
+    partition: str,
+    temporal: bool,
+    disjoint_groups: bool,
+    earlier_label_ends: np.ndarray | None = None,
+) -> None:
+    if temporal:
+        if earlier_times is None or later_times is None:
+            raise ValueError(f"Temporal training requires timestamps for the {partition} split.")
+        if earlier_times[-1] >= later_times[0]:
+            raise ValueError(f"The {partition} split must start strictly after the previous split.")
+        if earlier_label_ends is not None and earlier_label_ends.max() >= later_times[0]:
+            raise ValueError(f"Training label windows overlap the {partition} split.")
+    if disjoint_groups:
+        if earlier_groups is None or later_groups is None:
+            raise ValueError(f"Grouped training requires groups for the {partition} split.")
+        if set(earlier_groups) & set(later_groups):
+            raise ValueError(f"The {partition} split shares groups with an earlier split.")
+
+
+def _require_split_columns(
+    data: Any,
+    columns: dict[str, Any],
+    *,
+    partition: str,
+) -> None:
+    for column, vector in columns.items():
+        if vector is None and (not isinstance(data, pd.DataFrame) or column not in data.columns):
+            raise ValueError(f"The named column {column!r} is missing from the {partition} split.")
+
 
 def _as_frame_and_target(
     X: Any,
@@ -161,8 +215,13 @@ class TrainingSession:
         X_test: Any | None = None,
         y_test: Any | None = None,
         groups: Any | None = None,
+        groups_val: Any | None = None,
         groups_test: Any | None = None,
         timestamps: Any | None = None,
+        timestamps_val: Any | None = None,
+        timestamps_test: Any | None = None,
+        label_end_times: Any | None = None,
+        label_end_times_val: Any | None = None,
         timestamp_col: str | None = None,
         group_col: str | None = None,
         pipeline: Any | None = None,
@@ -175,36 +234,115 @@ class TrainingSession:
         Validate data contracts, split train/val cleanly if needed, run the Pre-Training Gate,
         and compute immutable dataset/split fingerprints.
         """
+        self._prepared = self._fitted = False
+        self._last_report = None
+        if X_val is None and any(v is not None for v in (groups_val, timestamps_val, label_end_times_val)):
+            raise ValueError("Validation metadata requires an explicitly supplied validation split.")
+        if X_test is None and any(v is not None for v in (groups_test, timestamps_test)):
+            raise ValueError("Test metadata requires an explicitly supplied test split.")
+        for partition, data, ts, grp, labels in (
+            ("training", X_train, timestamps, groups, y_train),
+            ("validation", X_val, timestamps_val, groups_val, y_val),
+            ("test", X_test, timestamps_test, groups_test, y_test),
+        ):
+            if data is not None:
+                # The holdout may be feature-only; supervised training still requires its declared target.
+                named_target = self.spec.target if partition == "training" else None
+                _require_split_columns(
+                    data, {col: vector for col, vector in ((timestamp_col, ts), (group_col, grp), (named_target, labels)) if col is not None},
+                    partition=partition,
+                )
         X_tr, y_tr, ts_auto, grp_auto = _as_frame_and_target(
             X_train, y_train, target=self.spec.target, drop_cols=(timestamp_col, group_col)
         )
-        eff_ts = timestamps if timestamps is not None else ts_auto
-        eff_grp = np.asarray(groups) if groups is not None else grp_auto
+        if not len(X_tr):
+            raise ValueError("Training data cannot be empty.")
+        eff_ts = _split_metadata(timestamps if timestamps is not None else ts_auto, len(X_tr), "timestamps", temporal=True)
+        eff_grp = _split_metadata(groups if groups is not None else grp_auto, len(X_tr), "groups")
+        ends = None
+        if label_end_times is not None:
+            ends = _split_metadata(label_end_times, len(X_tr), "label_end_times", temporal=True, ordered=False)
+            if ends is None or eff_ts is None or (ends < eff_ts).any():
+                raise ValueError("Label end times require matching timestamps and cannot precede their observations.")
 
-        X_te, y_te, _, grp_te_auto = (
+        X_te, y_te, ts_te_auto, grp_te_auto = (
             _as_frame_and_target(X_test, y_test, target=self.spec.target, drop_cols=(timestamp_col, group_col))
             if X_test is not None
             else (None, None, None, None)
         )
-        eff_grp_te = np.asarray(groups_test) if groups_test is not None else grp_te_auto
+        eff_grp_te = _split_metadata(groups_test if groups_test is not None else grp_te_auto, len(X_te), "groups_test") if X_te is not None else None
+        ts_te = _split_metadata(timestamps_test if timestamps_test is not None else ts_te_auto, len(X_te), "timestamps_test", temporal=True) if X_te is not None else None
 
         self._resolved_task = _infer_task_kind(y_tr, self.spec.task)
         is_clf = "classification" in self._resolved_task
 
+        eff_cv: str = self.spec.validation
+        if eff_cv == "auto":
+            if eff_ts is not None:
+                eff_cv = (
+                    "panel_walk_forward" if eff_grp is not None
+                    else "purged_walk_forward" if (self.spec.purge_samples or self.spec.embargo_samples or ends is not None)
+                    else "walk_forward"
+                )
+            elif eff_grp is not None:
+                eff_cv = "group"
+            else:
+                eff_cv = "stratified" if is_clf else "kfold"
+        temporal = eff_cv in _TEMPORAL_SPLITS
+        disjoint_groups = eff_grp is not None and eff_cv != "panel_walk_forward"
+        if temporal != (eff_ts is not None):
+            raise ValueError("Temporal training strategies require timestamps, and timestamped data requires a temporal strategy.")
+        if eff_cv in ("group", "panel_walk_forward") and eff_grp is None:
+            raise ValueError(f"{eff_cv} requires explicit groups or a group column.")
+        if disjoint_groups and not temporal and eff_cv != "group":
+            raise ValueError("Grouped data requires a group-aware validation strategy.")
+        if self.spec.purge_samples < 0 or self.spec.embargo_samples < 0:
+            raise ValueError("Purge and embargo must be non-negative.")
+        gap = self.spec.purge_samples + self.spec.embargo_samples
+        sample_gap = gap
+        if temporal and self.spec.forecast_horizon is not None:
+            gap = max(gap, self.spec.forecast_horizon)
+        if not temporal and gap:
+            raise ValueError("Purge and embargo require a temporal validation strategy.")
+        self._resolved_cv = eff_cv
+        times_tr, ends_tr = eff_ts, ends
+        times_va = grp_va = ends_va = None
+
         if X_val is not None:
-            X_va, y_va, _, _ = _as_frame_and_target(
+            X_va, y_va, ts_va_auto, grp_va_auto = _as_frame_and_target(
                 X_val, y_val, target=self.spec.target, drop_cols=(timestamp_col, group_col)
             )
+            if not len(X_va):
+                raise ValueError("Validation data cannot be empty.")
+            if sample_gap:
+                raise ValueError("Sample-count gaps cannot be verified across separately supplied splits; use label_end_times instead.")
+            if self.spec.forecast_horizon and ends is None:
+                raise ValueError("An explicit forecasting validation split requires training label_end_times.")
+            times_va = _split_metadata(timestamps_val if timestamps_val is not None else ts_va_auto, len(X_va), "timestamps_val", temporal=True)
+            grp_va = _split_metadata(groups_val if groups_val is not None else grp_va_auto, len(X_va), "groups_val")
+            if label_end_times_val is not None:
+                ends_va = _split_metadata(label_end_times_val, len(X_va), "label_end_times_val", temporal=True, ordered=False)
+                if ends_va is None or times_va is None or (ends_va < times_va).any():
+                    raise ValueError("Validation label end times must match and not precede validation timestamps.")
             X_tr_fit, y_tr_fit = X_tr, y_tr
             grp_tr_fit = eff_grp
         elif y_tr is not None and len(y_tr) >= 15 and 0.0 < val_fraction < 0.5:
-            # Create a leakage-safe internal validation split without touching X_test.
             n_rows = len(y_tr)
-            if eff_ts is not None or self.spec.validation in ("walk_forward", "purged_walk_forward", "sliding_walk_forward", "panel_walk_forward"):
+            if eff_ts is not None:
                 cut = max(5, round(n_rows * (1.0 - val_fraction)))
-                tr_idx = np.arange(0, max(1, cut - self.spec.purge_samples))
-                va_idx = np.arange(cut, n_rows)
-            elif eff_grp is not None and len(np.unique(eff_grp)) >= 3:
+                va_idx = np.flatnonzero(eff_ts >= eff_ts[cut])
+                if eff_cv == "panel_walk_forward" and gap:
+                    prior_times = pd.unique(eff_ts[:va_idx[0]])[:-gap]
+                    tr_idx = np.flatnonzero(np.isin(eff_ts, prior_times))
+                else:
+                    tr_idx = np.arange(max(0, va_idx[0] - gap))
+                if ends is not None:
+                    tr_idx = tr_idx[ends[tr_idx] < eff_ts[va_idx[0]]]
+                if disjoint_groups and eff_grp is not None:
+                    tr_idx = tr_idx[~np.isin(eff_grp[tr_idx], eff_grp[va_idx])]
+            elif eff_grp is not None:
+                if len(pd.unique(eff_grp)) < 2:
+                    raise ValueError("An internal grouped validation split requires at least two distinct groups.")
                 splitter = GroupShuffleSplit(n_splits=1, test_size=val_fraction, random_state=self.spec.seed)
                 tr_idx, va_idx = next(splitter.split(X_tr, y_tr, groups=eff_grp))
             elif is_clf and np.min(np.unique(y_tr, return_counts=True)[1]) >= 2:
@@ -214,26 +352,33 @@ class TrainingSession:
                 splitter = ShuffleSplit(n_splits=1, test_size=val_fraction, random_state=self.spec.seed)
                 tr_idx, va_idx = next(splitter.split(X_tr, y_tr))
 
+            if len(tr_idx) < 2 or not len(va_idx) or (is_clf and len(np.unique(y_tr[tr_idx])) < 2):
+                raise ValueError(f"{eff_cv} could not produce a usable training/validation split without violating split constraints.")
             X_tr_fit = X_tr.iloc[tr_idx] if isinstance(X_tr, pd.DataFrame) else X_tr[tr_idx]
             X_va = X_tr.iloc[va_idx] if isinstance(X_tr, pd.DataFrame) else X_tr[va_idx]
             y_tr_fit = y_tr[tr_idx]
             y_va = y_tr[va_idx]
             grp_tr_fit = eff_grp[tr_idx] if eff_grp is not None else None
+            grp_va = eff_grp[va_idx] if eff_grp is not None else None
+            times_tr = eff_ts[tr_idx] if eff_ts is not None else None
+            times_va = eff_ts[va_idx] if eff_ts is not None else None
+            ends_tr = ends[tr_idx] if ends is not None else None
+            ends_va = ends[va_idx] if ends is not None else None
         else:
             X_tr_fit, y_tr_fit, X_va, y_va = X_tr, y_tr, None, None
             grp_tr_fit = eff_grp
 
-        eff_cv = str(self.spec.validation)
-        if eff_cv == "auto":
-            if eff_ts is not None:
-                eff_cv = "purged_walk_forward" if (self.spec.purge_samples > 0 or self.spec.embargo_samples > 0) else "walk_forward"
-            elif eff_grp is not None:
-                eff_cv = "group"
-            elif is_clf:
-                eff_cv = "stratified"
-            else:
-                eff_cv = "kfold"
-        self._resolved_cv = eff_cv
+        if X_va is not None:
+            _check_split_boundary(times_tr, times_va, grp_tr_fit, grp_va, partition="validation",
+                                  temporal=temporal, disjoint_groups=disjoint_groups, earlier_label_ends=ends_tr)
+        if X_te is not None:
+            if not len(X_te):
+                raise ValueError("Test data cannot be empty.")
+            _check_split_boundary(times_tr, ts_te, grp_tr_fit, eff_grp_te, partition="test",
+                                  temporal=temporal, disjoint_groups=disjoint_groups, earlier_label_ends=ends_tr)
+            if X_va is not None:
+                _check_split_boundary(times_va, ts_te, grp_va, eff_grp_te, partition="test",
+                                      temporal=temporal, disjoint_groups=disjoint_groups, earlier_label_ends=ends_va)
 
         eff_non_temporal = (eff_ts is None) if non_temporal is None else non_temporal
         eff_indep_entities = (eff_grp is None) if independent_entities is None else independent_entities
@@ -250,15 +395,17 @@ class TrainingSession:
             X_test=X_te if X_te is not None else X_va,
             y_test=y_te if y_te is not None else y_va,
             pipeline=pipeline,
-            timestamps=eff_ts,
+            timestamps=times_tr,
+            timestamps_test=ts_te if X_te is not None else times_va,
             groups=grp_tr_fit,
-            groups_test=eff_grp_te,
+            groups_test=eff_grp_te if X_te is not None else grp_va,
             cv_strategy=eff_cv,
             forecast_horizon=self.spec.forecast_horizon,
             require_complete_coverage=eff_require_complete,
             require_temporal_cv_for_timestamps=(eff_ts is not None),
             non_temporal=eff_non_temporal,
             independent_entities=eff_indep_entities,
+            allow_shared_entities=eff_cv == "panel_walk_forward",
             config=self.config,
         )
 
@@ -311,8 +458,8 @@ class TrainingSession:
         self._y_val = y_va
         self._X_test = X_te
         self._y_test = y_te
-        self._groups_eval = eff_grp_te
-        self._timestamps = eff_ts
+        self._groups_eval = eff_grp_te if X_te is not None else grp_va
+        self._timestamps = times_tr
         self._firewall_decision = decision
         self._prepared = True
         return decision
@@ -564,8 +711,13 @@ def train(
     domain: str = "general",
     metric: str = "auto",
     groups: Any | None = None,
+    groups_val: Any | None = None,
     groups_test: Any | None = None,
     timestamps: Any | None = None,
+    timestamps_val: Any | None = None,
+    timestamps_test: Any | None = None,
+    label_end_times: Any | None = None,
+    label_end_times_val: Any | None = None,
     timestamp: str | None = None,
     group_col: str | None = None,
     forecast_horizon: int | None = None,
@@ -610,8 +762,13 @@ def train(
         X_test=test_in,
         y_test=y_test,
         groups=groups,
+        groups_val=groups_val,
         groups_test=groups_test,
         timestamps=timestamps,
+        timestamps_val=timestamps_val,
+        timestamps_test=timestamps_test,
+        label_end_times=label_end_times,
+        label_end_times_val=label_end_times_val,
         timestamp_col=timestamp,
         group_col=group_col,
     )

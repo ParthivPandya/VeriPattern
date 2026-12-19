@@ -1,5 +1,5 @@
 name: "VeriPattern ML Validation CI Gate"
-description: "Run VeriPattern leakage & pipeline permutation gate checks with fail-on-incomplete evidence semantics and optional SARIF upload."
+description: "Run the VeriPattern dataset leakage gate and write a JSON, SARIF, or information-sheet report."
 inputs:
   dataset-path:
     description: "Path to tabular dataset (.csv, .parquet, .json)"
@@ -7,6 +7,45 @@ inputs:
   target:
     description: "Target column name"
     required: true
+  package-version:
+    description: "Exact published VeriPattern version to install"
+    required: true
+  test-data:
+    description: "Optional untouched holdout dataset"
+    required: false
+    default: ""
+  timestamp:
+    description: "Optional timestamp column"
+    required: false
+    default: ""
+  groups:
+    description: "Optional entity/group column"
+    required: false
+    default: ""
+  non-temporal:
+    description: "Declare a static non-temporal dataset"
+    required: false
+    default: "false"
+  independent-entities:
+    description: "Declare independent single-row entities"
+    required: false
+    default: "false"
+  report-only:
+    description: "Publish the dataset decision without failing on a policy block"
+    required: false
+    default: "false"
+  baseline:
+    description: "Approved JSON gate report for the same pipeline"
+    required: false
+    default: ""
+  verified-only:
+    description: "Treat heuristic failures as advisory"
+    required: false
+    default: "false"
+  fold-contract:
+    description: "Optional JSON manifest of actual fold row positions"
+    required: false
+    default: ""
   config:
     description: "Optional veripattern.toml configuration path"
     required: false
@@ -27,28 +66,55 @@ inputs:
     description: "Optional TrainGuard model-evidence directory to enforce `veripattern model gate`"
     required: false
     default: ""
+  model-public-key:
+    description: "Optional trusted signer public key file for the model gate"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
   steps:
     - name: Run VeriPattern Gate
       shell: bash
+      env:
+        VP_SOURCE: ${{ inputs.dataset-path }}
+        VP_TARGET: ${{ inputs.target }}
+        VP_VERSION: ${{ inputs.package-version }}
+        VP_TEST: ${{ inputs.test-data }}
+        VP_TIMESTAMP: ${{ inputs.timestamp }}
+        VP_GROUPS: ${{ inputs.groups }}
+        VP_CONFIG: ${{ inputs.config }}
+        VP_FORMAT: ${{ inputs.format }}
+        VP_OUTPUT: ${{ inputs.output-path }}
+        VP_NON_TEMPORAL: ${{ inputs.non-temporal }}
+        VP_INDEPENDENT: ${{ inputs.independent-entities }}
+        VP_REPORT_ONLY: ${{ inputs.report-only }}
+        VP_BASELINE: ${{ inputs.baseline }}
+        VP_VERIFIED_ONLY: ${{ inputs.verified-only }}
+        VP_FOLD_CONTRACT: ${{ inputs.fold-contract }}
+        VP_FAIL_INCOMPLETE: ${{ inputs.fail-on-incomplete }}
+        VP_MODEL_EVIDENCE: ${{ inputs.model-evidence-dir }}
+        VP_MODEL_KEY: ${{ inputs.model-public-key }}
       run: |
         set -e
-        python -m pip install --upgrade pip
-        python -m pip install "veripattern[cli]"
-        ARGS=(gate "${{ inputs.dataset-path }}" --target "${{ inputs.target }}" --format "${{ inputs.format }}" --out "${{ inputs.output-path }}")
-        if [ -n "${{ inputs.config }}" ]; then
-          ARGS+=(--config "${{ inputs.config }}")
-        fi
-        if [ "${{ inputs.fail-on-incomplete }}" = "true" ]; then
-          ARGS+=(--fail-on-incomplete)
-        fi
+        [[ "$VP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]+[0-9]+)?$ ]] || { echo "Set package-version to an exact released version."; exit 2; }
+        python -m pip install "veripattern[cli,parquet]==$VP_VERSION"
+        ARGS=(gate "$VP_SOURCE" --target "$VP_TARGET" --format "$VP_FORMAT" --out "$VP_OUTPUT")
+        if [ -n "$VP_TEST" ]; then ARGS+=(--test-data "$VP_TEST"); fi
+        if [ -n "$VP_TIMESTAMP" ]; then ARGS+=(--timestamp "$VP_TIMESTAMP"); fi
+        if [ -n "$VP_GROUPS" ]; then ARGS+=(--groups "$VP_GROUPS"); fi
+        if [ -n "$VP_CONFIG" ]; then ARGS+=(--config "$VP_CONFIG"); fi
+        if [ "$VP_NON_TEMPORAL" = "true" ]; then ARGS+=(--non-temporal); fi
+        if [ "$VP_INDEPENDENT" = "true" ]; then ARGS+=(--independent-entities); fi
+        if [ "$VP_REPORT_ONLY" = "true" ]; then ARGS+=(--report-only); fi
+        if [ -n "$VP_BASELINE" ]; then ARGS+=(--baseline "$VP_BASELINE"); fi
+        if [ "$VP_VERIFIED_ONLY" = "true" ]; then ARGS+=(--verified-only); fi
+        if [ -n "$VP_FOLD_CONTRACT" ]; then ARGS+=(--fold-contract "$VP_FOLD_CONTRACT"); fi
+        if [ "$VP_FAIL_INCOMPLETE" = "true" ]; then ARGS+=(--fail-on-incomplete); fi
         veripattern "${ARGS[@]}"
-        if [ -n "${{ inputs.model-evidence-dir }}" ]; then
-          MARGS=(model gate "${{ inputs.model-evidence-dir }}")
-          if [ -n "${{ inputs.config }}" ]; then
-            MARGS+=(--config "${{ inputs.config }}")
-          fi
+        if [ -n "$VP_MODEL_EVIDENCE" ]; then
+          MARGS=(model gate "$VP_MODEL_EVIDENCE")
+          if [ -n "$VP_CONFIG" ]; then MARGS+=(--config "$VP_CONFIG"); fi
+          if [ -n "$VP_MODEL_KEY" ]; then MARGS+=(--public-key "$VP_MODEL_KEY"); fi
           veripattern "${MARGS[@]}"
         fi

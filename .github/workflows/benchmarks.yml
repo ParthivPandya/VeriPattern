@@ -7,10 +7,15 @@ on:
   push:
     branches: [main]
     paths:
+      - "src/veripattern/audit/**"
+      - "src/veripattern/leakage/**"
+      - "src/veripattern/trainguard/**"
+      - "src/veripattern/benchmarks/**"
       - "src/veripattern/transfer/**"
       - "src/veripattern/validation/**"
       - "src/veripattern/discovery/**"
       - "scripts/run_reproducible_benchmarks.py"
+      - "benchmarks/manifest.json"
       - ".github/workflows/benchmarks.yml"
 
 jobs:

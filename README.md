@@ -12,7 +12,7 @@
 [![Security: Bandit](https://img.shields.io/badge/security-bandit_0_issues-brightgreen.svg)](docs/SECURITY.md)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](pyproject.toml)
 
-*Audit datasets, scikit-learn `Pipeline`s, text/image splits, and overlapping-label time series for data leakage in sub-second CPU execution—with 4-state `not_evaluated` honesty, SARIF v2.1.0 CI gates, and optional fold-local knowledge discovery without requiring an LLM, GPU, or cloud backend.*
+*Find documented leakage risks in tabular datasets, scikit-learn pipelines, and time series. See which checks ran, export findings to CI, and keep your data local. No LLM, GPU, or cloud service is required.*
 
 [Quickstart (`veripattern.audit`)](#-quickstart) · [L1–L8 Leakage Taxonomy](#-l1l8-leakage-taxonomy) · [Pipeline & Permutation Audit](#2-audit-datasets--real-sklearn-pipelines-veripatternaudit) · [TrainGuard](#5-veripattern-trainguard-trainingsession--veripatterntrain) · [Reproducible Benchmarks](#-reproducible-benchmarks-veripattern-v090-seed42) · [CLI & Integrations](#-cli-pytest-sarif--framework-integrations) · [Docs](#-documentation-index)
 
@@ -24,10 +24,10 @@
 
 Machine-learning pipelines fail silently when target proxies, full-data target encodings, pre-fitted scalers, repeated entity IDs, near-duplicate samples, or lookahead features contaminate cross-validation or holdout splits.
 
-**VeriPattern** (`veripattern v0.9.1`, evolved from **Universal Pattern Intelligence / UPI**) organizes its local-first platform into three clear products:
+**VeriPattern** (`veripattern v0.10.0`, evolved from **Universal Pattern Intelligence / UPI**) organizes its local-first platform into three clear products:
 
 1. **Product 1 — VeriPattern Audit (`veripattern.audit`):**
-   - **Fast Sub-Second Leakage & Pipeline Auditing:** Catches linear & non-linear single-feature proxies (rank ROC-AUC + CV depth-4 tree checks), full-data target encoding (`L5`), globally standardized pre-scaled matrices, near-duplicates (`L6`), inferred entity/timestamp overlap (`L7`), and multi-step `horizon_contamination` (`L2`).
+   - **Dataset & Pipeline Auditing:** Screens for linear and non-linear single-feature proxies, full-data target encoding (`L5`), globally standardized pre-scaled matrices, near-duplicates (`L6`), inferred entity/timestamp overlap (`L7`), and multi-step `horizon_contamination` (`L2`). See measured runtimes by profile in [the benchmarks](docs/BENCHMARKS.md).
    - **Structure-Preserving Label-Permutation Backstop:** Runs parallel CV permutation audits defaulting to **`n_permutations=19`** ($p_{\min} = 0.05$ statistical resolution; `profile="permutation"` or `"strict"`), automatically selecting `unrestricted`, `within_group`, `cluster_shuffle`, `circular_shift` / `block_permutation`, or `panel_block_permutation`, with zero chance-value substitution on failed runs.
    - **Distribution Shift Separated from Contamination Leakage:** `L8 adversarial_drift` populates a 5-part `drift_assessment` (`contamination_leakage_risk`, `distribution_shift`, `model_performance_degradation_risk`, `applicability_risk`, `statistical_uncertainty`) without falsely labeling legitimate year-over-year population shifts as training contamination.
    - **Honest 4-State Semantics & Governed Suppressions:** Never turns omitted inputs (`test_data`, `groups`, `timestamps`) into green `PASS`, and requires fail-closed ISO expiry + governance metadata (`owner`, `issue_ref`, `approved_by`) for suppressions (never indistinguishable from clean `PASS`).
@@ -57,6 +57,25 @@ Machine-learning pipelines fail silently when target proxies, full-data target e
 
 ## 🚀 Quickstart
 
+**Start here: reproduce a clean split, a planted leak, and an incomplete audit.**
+From a checkout, run:
+
+```bash
+pip install -e ".[cli,parquet]"
+python examples/audit_quickstart.py --parquet --output audit-demo
+```
+
+See the [grouped tabular and forecasting case studies](docs/CASE_STUDIES.md#when-fixing-the-evaluation-lowers-the-score)
+for reproducible examples where fixing leakage lowers the validation score.
+To introduce the check without blocking builds, start with the
+[report-only CI guide](docs/CI_QUALITY_GATES.md).
+
+The demo writes JSON reports. The clean fixture exits `0` with `WARN` for
+unavailable evidence; the known leak and the strict incomplete case exit `1`.
+Report-only mode keeps `BLOCK` in the report but exits `0`; invalid arguments still exit nonzero.
+Remove `future_target` and rebuild the dataset from features available at prediction time to resolve the planted leak.
+See the [CI gate guide](docs/CI_QUALITY_GATES.md) to start in report-only mode and enable blocking when ready.
+
 ### 1. Installation
 
 ```bash
@@ -65,6 +84,7 @@ pip install veripattern
 
 # Modular optional extras
 pip install "veripattern[cli]"       # Typer + Rich CLI (`veripattern audit`, `gate`, `analyze`, ...)
+pip install "veripattern[cli,parquet]" # CLI plus Parquet input support
 pip install "veripattern[api]"       # FastAPI + Uvicorn REST server & HTTP client
 pip install "veripattern[gbdt]"      # XGBoost & LightGBM adapters (macOS: `brew install libomp`)
 pip install "veripattern[ml]"        # PyTorch MLP adapter

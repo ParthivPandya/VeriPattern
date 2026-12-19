@@ -62,7 +62,7 @@ _PROVENANCE_CACHE: dict[str, Any] | None = None
 def capture_manifest_provenance(*, refresh: bool = False) -> dict[str, Any]:
     """
     Capture concrete execution provenance: version, git commit, dirty working tree status,
-    source tree SHA-256 across all VeriPattern source files, distribution SHA-256, and dependency lock hash.
+    source tree SHA-256, installed distribution metadata, and the observed environment.
     """
     global _PROVENANCE_CACHE
     if _PROVENANCE_CACHE is not None and not refresh:
@@ -108,23 +108,17 @@ def capture_manifest_provenance(*, refresh: bool = False) -> dict[str, Any]:
         except (OSError, subprocess.SubprocessError):
             pass
 
-    wheel_sha256: str | None = None
-    dist_dir = repo_root / "dist"
-    if dist_dir.is_dir():
-        whls = sorted(dist_dir.glob(f"veripattern-{__version__}-*.whl"))
-        if whls:
-            wheel_sha256 = hashlib.sha256(whls[-1].read_bytes()).hexdigest()
-    if wheel_sha256 is None:
-        try:
-            dist = importlib.metadata.distribution("veripattern")
-            rec_text = dist.read_text("RECORD")
-            if rec_text:
-                wheel_sha256 = hashlib.sha256(rec_text.encode("utf-8")).hexdigest()
-        except importlib.metadata.PackageNotFoundError:
-            wheel_sha256 = None
+    installed_record_sha256: str | None = None
+    try:
+        dist = importlib.metadata.distribution("veripattern")
+        rec_text = dist.read_text("RECORD")
+        if rec_text:
+            installed_record_sha256 = hashlib.sha256(rec_text.encode("utf-8")).hexdigest()
+    except importlib.metadata.PackageNotFoundError:
+        pass
 
     runtime_pkgs = capture_runtime_environment()
-    dep_lock_hash = hashlib.sha256(
+    runtime_environment_sha256 = hashlib.sha256(
         json.dumps(runtime_pkgs, sort_keys=True).encode("utf-8")
     ).hexdigest()
 
@@ -133,8 +127,10 @@ def capture_manifest_provenance(*, refresh: bool = False) -> dict[str, Any]:
         "git_commit": git_commit,
         "dirty_working_tree": dirty_tree,
         "source_tree_hash": source_tree_hash,
-        "wheel_sha256": wheel_sha256,
-        "dependency_lock_hash": dep_lock_hash,
+        "wheel_sha256": None,
+        "dependency_lock_hash": None,
+        "installed_record_sha256": installed_record_sha256,
+        "runtime_environment_sha256": runtime_environment_sha256,
     }
     _PROVENANCE_CACHE = dict(prov)
     return prov
@@ -270,7 +266,9 @@ class ExperimentRecord(BaseModel):
     dirty_working_tree: bool | None = Field(default_factory=lambda: capture_manifest_provenance()["dirty_working_tree"])
     source_tree_hash: str = Field(default_factory=lambda: capture_manifest_provenance()["source_tree_hash"])
     wheel_sha256: str | None = Field(default_factory=lambda: capture_manifest_provenance()["wheel_sha256"])
-    dependency_lock_hash: str = Field(default_factory=lambda: capture_manifest_provenance()["dependency_lock_hash"])
+    dependency_lock_hash: str | None = Field(default_factory=lambda: capture_manifest_provenance()["dependency_lock_hash"])
+    installed_record_sha256: str | None = Field(default_factory=lambda: capture_manifest_provenance()["installed_record_sha256"])
+    runtime_environment_sha256: str | None = Field(default_factory=lambda: capture_manifest_provenance()["runtime_environment_sha256"])
     python_version: str = Field(default_factory=lambda: sys.version.split()[0])
     platform_info: str = Field(default_factory=platform.platform)
     code_sha256: str = Field(default_factory=compute_code_fingerprint)

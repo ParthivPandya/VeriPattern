@@ -53,9 +53,8 @@ def _binary_dataset(seed: int = 42, n_tr: int = 120, n_te: int = 40):
     return X_tr, y_tr, X_te, y_te
 
 
-def test_p0_v091_release_metadata_sync():
+def test_p0_release_metadata_sync():
     ver = veripattern.__version__
-    assert ver == "0.9.1"
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     ts_pkg = json.loads((ROOT / "sdk" / "typescript" / "package.json").read_text(encoding="utf-8"))
     manifest = json.loads((ROOT / "benchmarks" / "manifest.json").read_text(encoding="utf-8"))

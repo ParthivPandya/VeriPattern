@@ -2,6 +2,28 @@
 
 **Objective:** Allow independent researchers, ML engineers, and organizations to submit third-party replication reports (both successful and **failed/contradicting** replications) backed by portable `veripattern-evidence/` bundles.
 
+## Reproduce the leakage audit independently
+
+Pick an unseen public tabular or panel dataset. Record the source, license, split
+procedure, file hashes, and expected outcome **before** running the audit. Run
+the clean split and a labeled leakage variant separately. Example (replace the
+hashes with your recorded values):
+
+```bash
+python scripts/run_independent_audit.py train.parquet holdout.parquet \
+  --dataset-id example-v1 --train-sha256 TRAIN_SHA256 --holdout-sha256 HOLDOUT_SHA256 \
+  --target label --timestamp predicted_at --groups account_id \
+  --expect clean --output result.json
+```
+
+Install `.[parquet]` for Parquet. For IID datasets, replace the timestamp and
+group options with `--non-temporal --independent-entities` only if justified.
+The runner records the complete report, runtime with tracing enabled, and
+Python-traced heap (not peak process RSS). It labels incomplete evidence
+inconclusive. Share a sanitized report and methodology via a challenge submission;
+do not submit private data. File hashes alone do not prove cohort independence.
+Maintainers should publish independently reproduced misses alongside successes.
+
 ---
 
 ## 1. Replication Submission Workflow

@@ -1,14 +1,12 @@
 {% set name = "veripattern" %}
-{% set version = "0.9.1" %}
+{% set version = "0.10.0" %}
 
 package:
   name: {{ name|lower }}
   version: {{ version }}
 
 source:
-  url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
-  # Update sha256 to match the published PyPI sdist tarball after v0.9.1 release upload.
-  sha256: c449bff1e6c5385c92581db12d8aa829e02086ae41c548c38437ced28d99f158
+  path: ..
 
 build:
   number: 0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import tomllib
 import warnings
 from pathlib import Path
 
@@ -15,7 +16,8 @@ from veripattern.packs.manager import TrustedKeyStore, generate_ed25519_keypair
 
 
 def test_canonical_veripattern_version_and_exports():
-    assert __version__ == "0.9.0"
+    project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    assert __version__ == tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"]
     assert hasattr(veripattern, "PatternEngine")
     assert hasattr(veripattern, "DetectorRegistry")
 

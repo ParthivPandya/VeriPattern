@@ -5,9 +5,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+import pandas as pd
 from pydantic import BaseModel, Field
 
-from veripattern.leakage.auditor import LeakageAuditor, LeakageAuditReport, _walk_sklearn_estimators
+from veripattern.audit.comparison import FindingChange, compare_findings
+from veripattern.leakage.auditor import LeakageAuditor, LeakageAuditReport, LeakageCheckResult, _walk_sklearn_estimators
 
 
 class FirewallDecision(BaseModel):
@@ -19,6 +21,7 @@ class FirewallDecision(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     pipeline_findings: list[str] = Field(default_factory=list)
     leakage_report: LeakageAuditReport
+    finding_changes: list[FindingChange] | None = None
 
     def _repr_html_(self) -> str:
         return self.leakage_report._repr_html_()
@@ -38,6 +41,7 @@ class ValidationFirewall:
         X_test: Any | None = None,
         pipeline: Any | None = None,
         timestamps: Any | None = None,
+        timestamps_test: Any | None = None,
         groups: Any | None = None,
         groups_test: Any | None = None,
         cv_strategy: str = "auto",
@@ -46,8 +50,12 @@ class ValidationFirewall:
         require_temporal_cv_for_timestamps: bool = True,
         non_temporal: bool = False,
         independent_entities: bool = False,
+        allow_shared_entities: bool = False,
         config: Any | None = None,
         y_test: Any | None = None,
+        additional_checks: list[LeakageCheckResult] | None = None,
+        approved_baseline: LeakageAuditReport | None = None,
+        verified_only: bool = False,
     ) -> FirewallDecision:
         steps = _walk_sklearn_estimators([pipeline] if pipeline is not None else [])
         fitted_steps: list[Any] = []
@@ -63,6 +71,22 @@ class ValidationFirewall:
                 fitted_steps.append(step)
                 pipeline_findings.append(f"Pre-fitted pipeline component detected outside CV fold: {type(step).__name__}")
 
+        blocking: list[str] = []
+        boundary_verified = False
+        if timestamps is not None and timestamps_test is not None:
+            ts_train = pd.to_datetime(pd.Series(timestamps), errors="coerce", utc=True)
+            ts_test = pd.to_datetime(pd.Series(timestamps_test), errors="coerce", utc=True)
+            if (
+                ts_train.empty or ts_test.empty or ts_train.isna().any() or ts_test.isna().any()
+                or not ts_train.is_monotonic_increasing or not ts_test.is_monotonic_increasing
+                or len(ts_train) != len(X_train) or X_test is None or len(ts_test) != len(X_test)
+            ):
+                blocking.append("Training and holdout timestamps must be valid, row-aligned, and chronologically sorted.")
+            elif ts_train.max() >= ts_test.min():
+                blocking.append("Holdout timestamps must start strictly after training timestamps.")
+            else:
+                boundary_verified = True
+
         leakage_rep = LeakageAuditor().audit(
             X_train,
             y_train,
@@ -77,13 +101,25 @@ class ValidationFirewall:
             feature_selectors=selectors if selectors else ([] if pipeline is not None else None),
             non_temporal=non_temporal,
             independent_entities=independent_entities,
+            allow_shared_entities=allow_shared_entities and cv_strategy == "panel_walk_forward" and boundary_verified,
+            additional_checks=additional_checks,
             config=config,
         )
 
-        blocking: list[str] = []
         warns: list[str] = []
-        if leakage_rep.has_failures:
-            failed = [c.check_id for c in leakage_rep.checks if c.status == "fail"]
+        differences = compare_findings(approved_baseline.checks, leakage_rep.checks) if approved_baseline is not None else None
+        existing = {d.check_id for d in differences or [] if d.change == "unchanged"}
+        failed = []
+        for check in leakage_rep.checks:
+            if check.status != "fail":
+                continue
+            if verified_only and check.is_heuristic:
+                warns.append(f"Advisory heuristic {check.check_id}: {check.plain_language_explanation}")
+            elif check.check_id in existing:
+                warns.append(f"Approved baseline finding: {check.check_id}.")
+            else:
+                failed.append(check.check_id)
+        if failed:
             blocking.append(f"Leakage checks failed: {', '.join(failed)}")
         if require_temporal_cv_for_timestamps and timestamps is not None and cv_strategy not in (
             "walk_forward",
@@ -95,11 +131,12 @@ class ValidationFirewall:
             blocking.append(
                 f"Temporal timestamps supplied with non-chronological cv_strategy='{cv_strategy}'."
             )
-        if require_complete_coverage and leakage_rep.checks_not_evaluated > 0:
+        incomplete = leakage_rep.checks_not_evaluated > 0 or bool(leakage_rep.missing_inputs)
+        if require_complete_coverage and incomplete:
             blocking.append(
                 f"Incomplete audit evidence ({leakage_rep.checks_evaluated}/{len(leakage_rep.checks)} evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
             )
-        elif leakage_rep.checks_not_evaluated > 0:
+        elif incomplete:
             warns.append(
                 f"Incomplete leakage audit coverage ({leakage_rep.checks_evaluated}/{len(leakage_rep.checks)} evaluated; missing: {', '.join(leakage_rep.missing_inputs)})"
             )
@@ -117,6 +154,7 @@ class ValidationFirewall:
             warnings=warns,
             pipeline_findings=pipeline_findings,
             leakage_report=leakage_rep,
+            finding_changes=differences,
         )
 
 

@@ -116,6 +116,9 @@ def audit_cmd(
     timestamp: str | None = typer.Option(None, help="Timestamp column name"),
     groups: str | None = typer.Option(None, help="Entity/group column name"),
     horizon: int | None = typer.Option(None, help="Forecast horizon rows"),
+    label_end_times: str | None = typer.Option(None, "--label-end-times", help="Column holding label-window end timestamps"),
+    available_at: list[str] | None = typer.Option(None, "--feature-available-at", help="Repeatable FEATURE=TIMESTAMP_COLUMN contract"),
+    interaction_features: list[str] | None = typer.Option(None, "--interaction-feature", help="Numeric feature to include in opt-in pairwise screening"),
     non_temporal: bool = typer.Option(False, "--non-temporal", help="Declare static non-temporal snapshot"),
     independent_entities: bool = typer.Option(False, "--independent-entities", help="Declare independent single-row subjects"),
     profile: str = typer.Option("fast", "--profile", help="fast | standard | permutation | strict"),
@@ -133,6 +136,12 @@ def audit_cmd(
     """Fast standalone ML leakage & split audit (zero Pattern DNA / discovery overhead)."""
     from veripattern.audit import audit as run_fast_audit
 
+    availability: dict[str, str] = {}
+    for spec in available_at or []:
+        feature, sep, column = spec.partition("=")
+        if not sep or not feature or not column or "=" in column or feature in availability:
+            raise typer.BadParameter("Use FEATURE=TIMESTAMP_COLUMN once per feature.", param_hint="--feature-available-at")
+        availability[feature] = column
     rep = run_fast_audit(
         source,
         target=target,
@@ -140,6 +149,9 @@ def audit_cmd(
         timestamp=timestamp,
         groups=groups,
         forecast_horizon=horizon,
+        label_end_times=label_end_times,
+        feature_available_at=availability or None,
+        interaction_features=interaction_features or None,
         non_temporal=non_temporal,
         independent_entities=independent_entities,
         profile=profile,  # type: ignore[arg-type]
@@ -567,32 +579,76 @@ def gate(
     config: Path | None = typer.Option(None, "--config", help="Optional veripattern.toml config path"),
     fmt: str = typer.Option("json", "--format", help="json | sarif | info_sheet"),
     output: Path | None = typer.Option(None, "--out", "--output", help="Optional output file path (e.g., results.sarif)"),
+    non_temporal: bool = typer.Option(False, "--non-temporal", help="Declare a static non-temporal dataset"),
+    independent_entities: bool = typer.Option(False, "--independent-entities", help="Declare independent single-row entities"),
+    report_only: bool = typer.Option(False, "--report-only", help="Report the policy decision without failing CI on a BLOCK"),
+    baseline: Path | None = typer.Option(None, "--baseline", help="Approved JSON gate report for the same pipeline"),
+    verified_only: bool = typer.Option(False, "--verified-only", help="Treat heuristic failures as advisory"),
+    fold_contract: Path | None = typer.Option(None, "--fold-contract", help="JSON contract with actual fold row positions"),
 ) -> None:
     """CI/CD policy gate blocking ML builds with failed leakage checks or invalid temporal splits."""
     import pandas as pd
 
     from veripattern.analyze import _load_input_table, _to_frame
     from veripattern.audit import export_sarif
+    from veripattern.audit.checks import FoldContract, audit_fold_boundaries
+    from veripattern.audit.comparison import compare_findings
     from veripattern.config import load_veripattern_config
-    from veripattern.firewall import export_model_info_sheet, validate_pipeline
+    from veripattern.firewall import FirewallDecision, export_model_info_sheet, validate_pipeline
 
     cfg = load_veripattern_config(config)
     eff_require_complete = require_complete or cfg.thresholds.require_complete_coverage
 
     df = _to_frame(_load_input_table(source))
-    ts = df[timestamp] if timestamp and timestamp in df.columns else None
-    grp = df[groups].to_numpy() if groups and groups in df.columns else None
-    y = df[target].to_numpy() if target and target in df.columns else None
-    drop_cols = [c for c in (target, timestamp, groups) if c and c in df.columns]
-    X_tr = df.drop(columns=drop_cols)
+    for opt, col in (("--target", target), ("--timestamp", timestamp), ("--groups", groups)):
+        if col is not None and col not in df.columns:
+            raise typer.BadParameter(f"Column {col!r} does not exist in {source}.", param_hint=opt)
+    if fmt.lower() not in ("json", "sarif", "info_sheet", "markdown"):
+        raise typer.BadParameter("Choose json, sarif, or info_sheet.", param_hint="--format")
+    ts = df[timestamp] if timestamp is not None else None
+    grp = df[groups].to_numpy() if groups is not None else None
+    y = df[target].to_numpy() if target is not None else None
+    drop_cols = {c for c in (target, timestamp, groups) if c is not None}
+    checks = []
+    previous = None
+    if fold_contract is not None:
+        try:
+            contract = FoldContract.model_validate_json(fold_contract.read_bytes())
+            checks.append(audit_fold_boundaries(
+                df, contract.folds, prediction_time=timestamp, feature_available_at=contract.feature_available_at,
+                label_end_column=contract.label_end_column, entity_column=groups,
+                allow_known_entities=contract.allow_known_entities, target_column=target,
+            ))
+        except (OSError, ValueError) as exc:
+            raise typer.BadParameter(str(exc), param_hint="--fold-contract") from exc
+        drop_cols.update(contract.feature_available_at.values())
+        if contract.label_end_column is not None:
+            drop_cols.add(contract.label_end_column)
+    if baseline is not None:
+        try:
+            previous = FirewallDecision.model_validate_json(baseline.read_bytes()).leakage_report
+            compare_findings(previous.checks, [])
+        except (OSError, ValueError) as exc:
+            raise typer.BadParameter(str(exc), param_hint="--baseline") from exc
+    X_tr = df.drop(columns=[c for c in df.columns if c in drop_cols])
 
     X_te = None
     grp_te = None
+    y_te = None
+    ts_te = None
     if test_data is not None:
         df_te = _to_frame(_load_input_table(test_data))
-        if groups and groups in df_te.columns:
+        if groups is not None:
+            if groups not in df_te.columns:
+                raise typer.BadParameter(f"Group column {groups!r} does not exist in {test_data}.", param_hint="--groups")
             grp_te = df_te[groups].to_numpy()
-        X_te = df_te.drop(columns=[c for c in (target, timestamp, groups) if c and c in df_te.columns])
+        if target is not None and target in df_te.columns:
+            y_te = df_te[target].to_numpy()
+        if timestamp is not None:
+            if timestamp not in df_te.columns:
+                raise typer.BadParameter(f"Timestamp column {timestamp!r} does not exist in {test_data}.", param_hint="--timestamp")
+            ts_te = df_te[timestamp]
+        X_te = df_te.drop(columns=[c for c in df_te.columns if c in drop_cols])
 
     eff_cv = validation
     if eff_cv == "auto" and isinstance(ts, pd.Series):
@@ -602,16 +658,29 @@ def gate(
         X_train=X_tr,
         y_train=y,
         X_test=X_te,
+        y_test=y_te,
         timestamps=ts,
+        timestamps_test=ts_te,
         groups=grp,
         groups_test=grp_te,
         cv_strategy=eff_cv,
         forecast_horizon=horizon,
         require_complete_coverage=eff_require_complete,
+        non_temporal=non_temporal,
+        independent_entities=independent_entities,
         config=cfg,
+        additional_checks=checks,
+        approved_baseline=previous,
+        verified_only=verified_only,
     )
     if fmt.lower() == "sarif":
         sarif_doc = export_sarif(dec, output_path=output, artifact_uri=str(source))
+        if dec.finding_changes is not None:
+            sarif_doc["runs"][0].setdefault("properties", {})["veripatternFindingChanges"] = [
+                {"check_id": item.check_id, "change": item.change} for item in dec.finding_changes
+            ]
+            if output is not None:
+                output.write_text(json.dumps(sarif_doc, indent=2), encoding="utf-8")
         console.print_json(json.dumps(sarif_doc, indent=2, default=str))
     elif fmt.lower() in ("info_sheet", "markdown"):
         sheet_txt = export_model_info_sheet(dec, output_path=str(output) if output else None, fmt="markdown")
@@ -621,8 +690,34 @@ def gate(
         if output is not None:
             output.write_text(txt, encoding="utf-8")
         console.print_json(txt)
-    if not dec.allowed:
+    if not dec.allowed and not report_only:
         raise typer.Exit(code=1)
+
+
+@app.command("audit-diff")
+def audit_diff(
+    before: Path = typer.Argument(..., help="Prior JSON audit or gate report"),
+    after: Path = typer.Argument(..., help="Updated JSON audit or gate report"),
+    output: Path | None = typer.Option(None, "--out", help="Write the machine-readable comparison"),
+) -> None:
+    """Compare two reports and distinguish fixed, missing, and changed evidence."""
+    from veripattern.audit.comparison import compare_findings
+    from veripattern.leakage.auditor import LeakageAuditReport
+
+    def load(path: Path) -> LeakageAuditReport:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise TypeError(f"{path} must contain a JSON report object.")
+        return LeakageAuditReport.model_validate(raw.get("leakage_report", raw))
+
+    try:
+        changes = compare_findings(load(before).checks, load(after).checks)
+    except (OSError, TypeError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    text = json.dumps([change.model_dump(mode="json") for change in changes], indent=2)
+    if output is not None:
+        output.write_text(text, encoding="utf-8")
+    console.print_json(text)
 
 
 @app.command("validate-suite")

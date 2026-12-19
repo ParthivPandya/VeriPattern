@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.0] - 2026-12-19
+
+- Enforce training group and chronological validation boundaries, including label-window checks.
+- Add opt-in point-in-time feature contracts and IID pairwise proxy screening.
+- Validate model gate payloads as well as file integrity; expose installed metadata and environment digests separately from actual wheel and lockfile digests.
+- Verify the exact release wheel before publishing; add pinned CI gate inputs, report-only mode, Parquet onboarding, and a real local MLflow integration test.
+- Audit actual cross-validation folds and report late feature counts, evaluated denominators, and remediation.
+- Add `audit-diff`, baseline-aware blocking, advisory-only heuristics on request, and enforce expiry and ownership on suppressions.
+- Add reproducible evaluation case studies and check PyPI's published wheel byte-for-byte before running the release action smoke test.
+
 ## [0.9.1] - 2026-12-19
 ### Scientific Correctness, TrainGuard Hardening, Universal Evidence Schema, Model Evidence Registry, Research/Scale Programme & v1.0 Readiness
 - **P0 — Scientific & Release Correctness (`audit/runner.py`, `docs/`, release metadata):**

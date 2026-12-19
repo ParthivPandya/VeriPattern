@@ -31,7 +31,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install ".[docs]"
       - name: Build strict MkDocs site
-        run: mkdocs build --strict -d site
+        run: |
+          mkdocs build --strict -d site
+          for schema in schemas/*.schema.json; do
+            cmp "$schema" "site/$schema"
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -14,7 +14,7 @@ from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression, Ridge
 
 import veripattern
-from veripattern.evidence import MODEL_EVIDENCE_REQUIRED_FILES, verify_evidence_bundle
+from veripattern.evidence import MODEL_EVIDENCE_REQUIRED_FILES, export_model_evidence_bundle, verify_evidence_bundle
 from veripattern.registry import ExperimentRegistry
 from veripattern.trainguard import (
     LLMFineTuneSpec,
@@ -50,6 +50,44 @@ def _make_clf_splits(seed: int = 42, n_train: int = 120, n_test: int = 40):
     df_te = pd.DataFrame(X_te, columns=cols)
     df_te["target"] = y_te
     return df_tr, df_te
+
+
+def test_internal_validation_respects_two_groups_and_temporal_boundary():
+    df, _ = _make_clf_splits(n_train=40)
+    df["entity"] = np.tile(["A", "B"], 20)
+    grouped = TrainingSession(task="classification", target="target")
+    assert grouped.prepare(df, group_col="entity").allowed
+    assert set(df.loc[grouped._X_train.index, "entity"]).isdisjoint(df.loc[grouped._X_val.index, "entity"])
+    with pytest.raises(ValueError, match="at least two distinct groups"):
+        grouped.prepare(df.assign(entity="A"), group_col="entity")
+
+    df = df.drop(columns="entity")
+    df["time"] = pd.date_range("2025-01-01", periods=10).repeat(4)
+    ends = df["time"] + pd.Timedelta(days=3)
+    temporal = TrainingSession(task="classification", target="target", validation="purged_walk_forward",
+                               purge_samples=1, embargo_samples=5)
+    assert temporal.prepare(df, timestamp_col="time", label_end_times=ends, val_fraction=0.25).allowed
+    tr, va = temporal._X_train.index, temporal._X_val.index
+    assert ends.iloc[tr].max() < df["time"].iloc[va].min()
+    assert va.min() - tr.max() - 1 >= 6
+    with pytest.raises(ValueError, match="sorted chronologically"):
+        temporal.prepare(df.iloc[::-1], timestamp_col="time")
+    panel = TrainingSession(task="classification", target="target", validation="panel_walk_forward")
+    df["entity"] = np.tile(["A", "B"], 20)
+    decision = panel.prepare(df, group_col="entity", timestamp_col="time")
+    overlap = next(check for check in decision.leakage_report.checks if check.check_id == "group_overlap")
+    assert decision.allowed and overlap.status == "warn"
+
+
+def test_explicit_validation_split_is_checked_even_with_test_data():
+    df, holdout = _make_clf_splits(n_train=40)
+    df["entity"] = np.tile(["A", "B"], 20)
+    holdout["entity"] = "C"
+    session = TrainingSession(task="classification", target="target")
+    with pytest.raises(ValueError, match="validation split shares groups"):
+        session.prepare(df.iloc[:30], X_val=df.iloc[30:], X_test=holdout, group_col="entity")
+    with pytest.raises(ValueError, match="named column 'wrong' is missing"):
+        session.prepare(df, group_col="wrong")
 
 
 def test_training_session_sklearn_lifecycle_and_evidence_bundle(tmp_path):
@@ -234,7 +272,7 @@ def test_model_gate_and_cli_commands(tmp_path):
     s = TrainingSession(task="binary_classification", target="target", policy="strict", seed=33)
     s.prepare(df_tr, X_test=df_te)
     s.fit(LogisticRegression(max_iter=300, random_state=33))
-    s.evaluate()
+    report = s.evaluate()
     ev_dir = s.export_evidence(tmp_path / "mev", private_pem=priv_pem, signer_id="release-key")
 
     cfg_path = tmp_path / "veripattern.toml"
@@ -255,6 +293,19 @@ required_checks = ["unseen_data", "baseline_comparison", "overfit_memorization",
     # Fail when signature required but public key omitted
     dec_nosig = evaluate_model_gate(ev_dir, config=cfg_path, public_pem=None)
     assert dec_nosig.allowed is False
+    invalid = report.model_dump(mode="json")
+    invalid["leakage_report"]["has_failures"] = "unknown"
+    invalid["verification"]["calibration_report"] = {}
+    invalid_dir = export_model_evidence_bundle(invalid, tmp_path / "invalid")
+    assert verify_evidence_bundle(invalid_dir).integrity_verified
+    decision = evaluate_model_gate(invalid_dir)
+    assert not decision.allowed
+    assert any("leakage-report.json" in reason for reason in decision.blocking_reasons)
+    assert any("calibration-report.json" in reason for reason in decision.blocking_reasons)
+    (invalid_dir / "evidence.json").write_text("[]", encoding="utf-8")
+    invalid_manifest = evaluate_model_gate(invalid_dir)
+    assert not invalid_manifest.allowed
+    assert any("Invalid model evidence manifest" in reason for reason in invalid_manifest.blocking_reasons)
 
     if importlib.util.find_spec("typer") is not None:
         from typer.testing import CliRunner
@@ -269,6 +320,28 @@ required_checks = ["unseen_data", "baseline_comparison", "overfit_memorization",
         assert res_g.exit_code == 0, res_g.output
         payload = json.loads(res_g.output)
         assert payload["allowed"] is True
+
+
+def test_mlflow_local_tracking_retains_verified_evidence(tmp_path, monkeypatch):
+    mlflow = pytest.importorskip("mlflow")
+    db_uri = f"sqlite:///{(tmp_path / 'tracking.db').as_posix()}"
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", db_uri)
+    experiment_id = mlflow.create_experiment("VeriPattern smoke", artifact_location=tmp_path.joinpath("artifacts").as_uri())
+    df, holdout = _make_clf_splits(seed=33)
+    session = TrainingSession(task="classification", target="target")
+    session.prepare(df, X_test=holdout)
+    session.fit(LogisticRegression(max_iter=300, random_state=33))
+    report = session.evaluate()
+    bundle = session.export_evidence(tmp_path / "bundle")
+    from veripattern.adapters.integrations import log_training_report_to_mlflow
+
+    with mlflow.start_run(experiment_id=experiment_id) as run:
+        log_training_report_to_mlflow(report, mlflow, artifact_dir=str(bundle))
+    client = mlflow.MlflowClient(tracking_uri=db_uri)
+    stored = client.get_run(run.info.run_id)
+    assert stored.data.params["vp_framework"] == report.training_config.framework
+    assert stored.data.metrics["vp_checks_passed"] == len(report.verification.passed_checks)
+    assert "evidence.json" in {item.path for item in client.list_artifacts(run.info.run_id)}
 
 
 def test_automl_llm_and_paradigm_validators(tmp_path):

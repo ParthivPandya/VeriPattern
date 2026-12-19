@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import html
 import time
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -21,6 +22,7 @@ from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold, TimeSeri
 from sklearn.pipeline import Pipeline
 
 from veripattern.adapters.integrations import VeriPatternTabularPreprocessor
+from veripattern.audit.checks import FoldContract, audit_fold_boundaries, check_point_in_time, screen_interactions
 from veripattern.audit.sarif import export_sarif
 from veripattern.config import VeriPatternConfig, load_veripattern_config
 from veripattern.leakage.auditor import (
@@ -151,7 +153,10 @@ def _load_audit_input(source: Any) -> Any:
         if suf == ".json":
             return pd.read_json(p)
         if suf == ".parquet":
-            return pd.read_parquet(p)
+            try:
+                return pd.read_parquet(p)
+            except ImportError as exc:
+                raise ImportError("Reading Parquet requires pip install 'veripattern[parquet]'.") from exc
         if suf == ".npy":
             return np.load(p)
         raise ValueError(f"Unsupported file format '{suf}'.")
@@ -678,6 +683,9 @@ def audit(
     purge_samples: int = 0,
     embargo_samples: int = 0,
     label_end_times: str | Any | None = None,
+    feature_available_at: Mapping[str, str] | None = None,
+    fold_contract: FoldContract | None = None,
+    interaction_features: Sequence[str] | None = None,
     preprocessors: list[Any] | None = None,
     feature_selectors: list[Any] | None = None,
     non_temporal: bool = False,
@@ -725,6 +733,15 @@ def audit(
             y_input = y
 
     df = _to_dataframe(raw_input)
+    if fold_contract is not None:
+        if feature_available_at is not None or label_end_times is not None:
+            raise ValueError("A fold contract owns feature availability and label-end settings; do not specify them twice.")
+        feature_available_at = fold_contract.feature_available_at or None
+        label_end_times = fold_contract.label_end_column
+    original_rows = df
+    for argument, column in (("target", target), ("timestamp", timestamp), ("groups", groups), ("label_end_times", label_end_times)):
+        if isinstance(column, str) and column not in df.columns:
+            raise ValueError(f"{argument} column {column!r} does not exist in the training data.")
     ts_col = timestamp if isinstance(timestamp, str) and timestamp in df.columns else None
     grp_col = groups if isinstance(groups, str) and groups in df.columns else None
     tgt_col = target if isinstance(target, str) and target in df.columns else None
@@ -782,10 +799,14 @@ def audit(
                 "Non-monotonic timestamps supplied with `sort_timestamps=False`; chronological ordering is unverified."
             )
 
-    drop_cols = [c for c in (tgt_col, ts_col, grp_col, end_col) if c is not None and c in df.columns]
+    availability_cols = set(feature_available_at.values()) if feature_available_at is not None else set()
+    if tgt_col is not None and feature_available_at is not None and tgt_col in (set(feature_available_at) | availability_cols):
+        raise ValueError("The target cannot be part of a feature availability contract.")
+    drop_cols = [c for c in df.columns if c in {tgt_col, ts_col, grp_col, end_col} | availability_cols]
     X_features = df.drop(columns=drop_cols) if drop_cols else df
 
     split_source = test_data if test_data is not None else X_test
+    df_test_raw = None
     df_test_features: pd.DataFrame | None = None
     groups_te_vec = np.asarray(groups_test) if groups_test is not None else None
     y_test_vec = np.asarray(y_test) if y_test is not None else None
@@ -795,7 +816,7 @@ def audit(
             y_test_vec = df_test_raw[tgt_col].to_numpy()
         if grp_col and grp_col in df_test_raw.columns and groups_te_vec is None:
             groups_te_vec = df_test_raw[grp_col].to_numpy()
-        drop_te = [c for c in (tgt_col, ts_col, grp_col) if c is not None and c in df_test_raw.columns]
+        drop_te = [c for c in df_test_raw.columns if c in {tgt_col, ts_col, grp_col, end_col} | availability_cols]
         df_test_features = df_test_raw.drop(columns=drop_te) if drop_te else df_test_raw
 
     pipe_preprocs = list(preprocessors) if preprocessors is not None else []
@@ -855,6 +876,35 @@ def audit(
         embargo_samples=eff_embargo,
     )
 
+    additional_checks = []
+    if fold_contract is not None:
+        if (timestamps is not None or (timestamp is not None and ts_col is None)
+            or (groups is not None and grp_col is None)):
+            raise ValueError("Fold contracts use named prediction and entity columns, not metadata arrays.")
+        additional_checks.append(audit_fold_boundaries(
+            original_rows, fold_contract.folds, prediction_time=ts_col,
+            feature_available_at=fold_contract.feature_available_at, label_end_column=end_col,
+            entity_column=grp_col, allow_known_entities=fold_contract.allow_known_entities, target_column=tgt_col,
+        ))
+    if feature_available_at is not None:
+        if ts_col is None or timestamps is not None:
+            raise ValueError("Point-in-time contracts require a named prediction timestamp column and no timestamp override.")
+        if label_end_times is not None and end_col is None:
+            raise ValueError("Point-in-time contracts require a named label-end column if label windows are declared.")
+        splits = {"train": df}
+        if df_test_raw is not None:
+            splits["holdout"] = df_test_raw
+        additional_checks.append(check_point_in_time(
+            splits, prediction_time=ts_col, feature_available_at=feature_available_at,
+            label_end_column=end_col, entity_column=grp_col,
+        ))
+    if interaction_features is not None:
+        additional_checks.append(screen_interactions(
+            X_features, y_vec, interaction_features,
+            iid_declared=non_temporal and independent_entities and ts_vec is None and grp_vec is None,
+            seed=seed,
+        ))
+
     leakage_rep = LeakageAuditor().audit(
         X_features,
         y_vec,
@@ -871,6 +921,7 @@ def audit(
         independent_entities=independent_entities,
         run_adversarial_check=adversarial_check,
         holdout_reuse_count=holdout_reuse_cnt,
+        additional_checks=additional_checks,
         config=cfg,
     )
 

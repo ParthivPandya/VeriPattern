@@ -10,6 +10,13 @@ python scripts/run_reproducible_benchmarks.py --seed 42 --output benchmarks/resu
 
 Dataset provenance, licenses, and split definitions live in [`benchmarks/manifest.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/manifest.json), with archived JSON outputs in [`benchmarks/results/latest_seed42.json`](https://github.com/ParthivPandya/VeriPattern/blob/main/benchmarks/results/latest_seed42.json). Full comparative methodology and tables are in [COMPETITIVE_BENCHMARK_REPORT.md](COMPETITIVE_BENCHMARK_REPORT.md) and [BENCHMARK_METHODOLOGY.md](BENCHMARK_METHODOLOGY.md).
 
+The standard challenge and synthetic scale harness are maintainer-run checks.
+The scale harness does not measure end-to-end leakage auditing. The OpenML
+research harness runs up to two live OpenML datasets; its UCR-style cases use
+synthetic proxies even when networking is enabled. For end-to-end evidence on
+new data, use the [independent replication runner](REPLICATION_PROGRAMME.md) and
+report false alarms, misses, and inconclusive results separately.
+
 ## Observed Baseline Results (`veripattern v0.9.0`, `seed=42`, `Python 3.14.3`)
 
 0. **210-Scenario Public Leakage Challenge Suite (`leakage_challenge_210`, `run_leakage_challenge_suite`):**
@@ -46,3 +53,22 @@ Dataset provenance, licenses, and split definitions live in [`benchmarks/manifes
    - **UCI Breast Cancer (`RandomForestClassifier`):** `Brier: 0.0417 → 0.0409` (`neutral`); **UCI Digits:** `PR-AUC: 0.9993 → 0.9996` (`neutral`); **UCI Diabetes Batch-FDR:** `23` tested, `0` false promotions (`poly_rmse: 57.8634`).
    - **Null-Noise FDR & SQLite WAL:** `552` Pearson+Spearman tests: `Precision = 1.0`, `Recall = 1.0`, `FDR = 0.0`, Peak Memory `1,397.63 KB`; `25,000` inserts in `600.65 ms`, `4` concurrent reads in `10.627 ms`.
    - **Streaming Chunked Ingestion (`chunk_size = 10,000`):** `10,000` rows in `1,278.27 ms` (`7,823.0 rows/s`, `1,720.27 KB`); `100,000` rows in `14,646.66 ms` (`6,827.5 rows/s`, `2,116.11 KB` peak heap).
+
+## Comparing exact sample overlap
+
+Run `python scripts/compare_leakage_audits.py` on a checkout. Add `--deepchecks`
+to include its `TrainTestSamplesMix` check with a zero-duplicate threshold
+in a compatible environment. `--output comparison.json` preserves per-case
+outcomes, tool versions, and elapsed times.
+
+On the public scikit-learn Wine split (seed 42, scikit-learn 1.8.0), both
+VeriPattern and a plain pandas feature-row intersection after a scikit-learn
+split flagged the 30 planted duplicate samples and accepted the unmodified
+holdout: **1 true positive, 1 true negative, and no misses or false alarms each**.
+The plain assertion is sufficient if that is the only check you need.
+The [fold case studies](CASE_STUDIES.md#when-fixing-the-evaluation-lowers-the-score)
+show where the contract adds value: verifying entity separation, feature arrival,
+and label timing in the actual evaluation. Those checks are not part of this
+overlap comparison. Single-run timings include different amounts of surrounding
+work and are not suitable for ranking performance. This is a maintainer-run
+smoke comparison, not independent evidence of superiority.

@@ -7,6 +7,7 @@ stages:
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  VERIPATTERN_VERSION: "X.Y.Z" # Replace with the published version you validated.
   VERIPATTERN_CONFIG: "veripattern.toml"
   MODEL_EVIDENCE_DIR: "artifacts/model-evidence"
   TARGET_COLUMN: "label"
@@ -18,7 +19,7 @@ veripattern-data-audit:
   image: python:3.12-slim
   before_script:
     - pip install --upgrade pip
-    - pip install "veripattern[cli]"
+    - python -m pip install "veripattern[cli,parquet]==$VERIPATTERN_VERSION"
   script:
     - |
       veripattern audit "$TRAIN_DATA" \
@@ -39,7 +40,7 @@ veripattern-model-gate:
   needs: ["veripattern-data-audit"]
   before_script:
     - pip install --upgrade pip
-    - pip install "veripattern[cli]"
+    - python -m pip install "veripattern[cli,parquet]==$VERIPATTERN_VERSION"
   script:
     - |
       veripattern gate "$TRAIN_DATA" \

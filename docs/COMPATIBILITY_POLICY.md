@@ -26,3 +26,8 @@ Generated from Pydantic v2 models under `schemas/`:
 - `schemas/universal-evidence-v1.0.0.schema.json`
 - `schemas/model-evidence-v1.0.0.schema.json`
 - `schemas/pattern-envelope-v1.1.0.schema.json`
+
+Evidence exported by current development builds separates `installed_record_sha256`
+and `runtime_environment_sha256` from `wheel_sha256` and
+`dependency_lock_hash`. The latter two remain unset unless an actual artifact
+digest is known; older bundles may have stored proxy fingerprints under these names.

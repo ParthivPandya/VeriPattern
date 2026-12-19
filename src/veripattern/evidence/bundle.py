@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
     load_pem_public_key,
 )
+from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, Field
 
 from veripattern._version import __version__
@@ -248,6 +249,8 @@ def export_evidence_bundle(
             "source_tree_hash": prov_meta["source_tree_hash"],
             "wheel_sha256": prov_meta["wheel_sha256"],
             "dependency_lock_hash": prov_meta["dependency_lock_hash"],
+            "installed_record_sha256": prov_meta["installed_record_sha256"],
+            "runtime_environment_sha256": prov_meta["runtime_environment_sha256"],
             "git_commit": git_commit or prov_meta["git_commit"] or "unavailable",
             "dirty_working_tree": prov_meta["dirty_working_tree"],
             "experiment_id": rep_dict.get("experiment_id"),
@@ -428,6 +431,8 @@ def export_model_evidence_bundle(
             "source_tree_hash": prov_meta["source_tree_hash"],
             "wheel_sha256": prov_meta["wheel_sha256"],
             "dependency_lock_hash": prov_meta["dependency_lock_hash"],
+            "installed_record_sha256": prov_meta["installed_record_sha256"],
+            "runtime_environment_sha256": prov_meta["runtime_environment_sha256"],
             "git_commit": git_commit or prov_meta["git_commit"] or "unavailable",
             "dirty_working_tree": prov_meta["dirty_working_tree"],
             "experiment_id": rep.get("experiment_id"),
@@ -456,14 +461,12 @@ def verify_evidence_bundle(
     if (root / "evidence.json").is_file():
         try:
             ev_data = json.loads((root / "evidence.json").read_text(encoding="utf-8"))
-            if ev_data.get("bundle_type") == "model_training":
-                required_files = MODEL_EVIDENCE_REQUIRED_FILES
-            pkg_ver = str(ev_data.get("veripattern_version", ""))
-            if pkg_ver:
-                major_bundle = pkg_ver.split(".")[0]
-                major_cur = __version__.split(".")[0]
-                ver_compat = major_bundle == major_cur
-        except json.JSONDecodeError:
+            if isinstance(ev_data, dict):
+                if ev_data.get("bundle_type") == "model_training":
+                    required_files = MODEL_EVIDENCE_REQUIRED_FILES
+                pkg_ver = str(ev_data.get("veripattern_version", ""))
+                ver_compat = bool(pkg_ver) and Version(pkg_ver).major == Version(__version__).major
+        except (json.JSONDecodeError, InvalidVersion, UnicodeDecodeError):
             ver_compat = False
 
     if not root.is_dir():

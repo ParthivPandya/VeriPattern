@@ -17,6 +17,11 @@ Follow every gate sequentially before tagging a new release (`vX.Y.Z`):
    - Install wheel inside a fresh venv: verify `import veripattern`, legacy `import upi` (`DeprecationWarning`), `veripattern --help`, and `upi --help`.
    - Verify `docker build` non-root user + `/health` check when Docker daemon is available.
 5. **Release & PyPI Verification:**
-   - Create annotated tag `vX.Y.Z` on `ParthivPandya/VeriPattern`.
-   - Publish GitHub Release; confirm `.github/workflows/release.yml` OIDC Trusted Publishing succeeds on PyPI.
-   - Verify `pip install veripattern==X.Y.Z` resolves from PyPI.
+   - Merge through a protected `main` branch after all required checks are green. Create a new annotated tag `vX.Y.Z`; never move an existing public tag to a different commit.
+   - Publish the GitHub Release from that tag. The publish workflow reruns quality checks, compares the tag, installed metadata and runtime version, and publishes only the distributions that passed the smoke test. Confirm OIDC Trusted Publishing succeeds on PyPI.
+   - Require the post-publish smoke job to pass before announcing the release.
+     It downloads the pinned version from PyPI, matches the wheel byte-for-byte
+     against the tested artifact, installs it in a fresh environment, and runs
+     the release-tag action code on clean and contaminated data.
+   - Build the standalone Conda recipe from the matching release checkout
+     (`conda build conda`); its source is the checkout, not a PyPI tarball.

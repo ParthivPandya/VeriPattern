@@ -380,6 +380,9 @@ class LeakageAuditor:
             if not str(sup.reason or "").strip():
                 active = False
                 reject_reason = "missing suppression reason"
+            elif not all(str(value or "").strip() for value in (sup.owner, sup.issue_ref, sup.expires)):
+                active = False
+                reject_reason = "missing suppression owner, issue reference, or expiry"
             elif sup.expires:
                 try:
                     if date.fromisoformat(sup.expires) < date.today():
@@ -441,10 +444,12 @@ class LeakageAuditor:
         feature_selectors: list[Any] | None = None,
         preselected_on_full_data: bool = False,
         independent_entities: bool = False,
+        allow_shared_entities: bool = False,
         non_temporal: bool = False,
         run_adversarial_check: bool = True,
         check_target_encoding: bool = True,
         holdout_reuse_count: int | None = None,
+        additional_checks: list[LeakageCheckResult] | None = None,
         config: VeriPatternConfig | str | Path | None = None,
         target_corr_threshold: float | None = None,
         target_warn_threshold: float | None = None,
@@ -792,12 +797,16 @@ class LeakageAuditor:
                     LeakageCheckResult(
                         check_id="group_overlap",
                         name="Entity / Group Split Overlap",
-                        status="fail",
-                        severity="high",
+                        status="warn" if allow_shared_entities else "fail",
+                        severity="medium" if allow_shared_entities else "high",
                         required_inputs=["groups", "groups_test"],
-                        evidence={"shared_groups_count": len(shared_g), "sample_shared_groups": sorted(map(str, list(shared_g)[:5]))},
-                        plain_language_explanation=f"{len(shared_g)} entity/group identifiers appear in both train and test sets, enabling entity memorization.",
-                        remediation="Use GroupKFold or group-aware temporal splits keyed on entity ID.",
+                        evidence={"shared_groups_count": len(shared_g), "shared_entities_allowed": allow_shared_entities},
+                        plain_language_explanation=(
+                            f"{len(shared_g)} entities recur across the split; the policy evaluates known entities, not unseen entities."
+                            if allow_shared_entities else
+                            f"{len(shared_g)} entity/group identifiers appear in both train and test sets, enabling entity memorization."
+                        ),
+                        remediation="Use a group-disjoint holdout if deployment targets unseen entities.",
                     )
                 )
             else:
@@ -1631,7 +1640,7 @@ class LeakageAuditor:
                 )
 
         # Apply taxonomy metadata and audited config suppressions
-        checks = [self._finalize_check(c, sup_map) for c in raw_checks]
+        checks = [self._finalize_check(c, sup_map) for c in [*raw_checks, *(additional_checks or [])]]
         suppressed_records = [
             {
                 "check_id": c.check_id,

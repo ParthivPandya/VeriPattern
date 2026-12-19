@@ -2,7 +2,7 @@
 
 **Leakage Auditing, Pipeline Permutation Verification & Machine-Discovered Knowledge Validation for Tabular & Time-Series ML**
 
-VeriPattern provides sub-second leakage detection (`veripattern.audit`), real `sklearn.Pipeline` + label-permutation auditing, overlapping-label purged CV (`validate_series`), SARIF v2.1.0 CI gates, and optional fold-local knowledge discovery (`veripattern.analyze`)—with honest `not_evaluated` semantics and zero mandatory LLM, GPU, or cloud vector database.
+VeriPattern checks tabular and temporal ML data and pipelines for documented leakage risks. It shows missing evidence explicitly, supports CI reports, and runs without an LLM, GPU, or cloud service. Start with [the first-run CI example](CI_QUALITY_GATES.md); see [the benchmarks](BENCHMARKS.md) for measured runtimes and misses.
 
 ---
 
@@ -24,7 +24,7 @@ pip install "veripattern[s3]"        # S3-compatible artifact storage
 pip install "veripattern[all]"       # All optional extras
 ```
 
-## Five-Second Dataset & Pipeline Audit (`veripattern.audit`)
+## Dataset & Pipeline Audit (`veripattern.audit`)
 
 ```python
 from sklearn.datasets import load_breast_cancer
@@ -37,7 +37,7 @@ import veripattern
 bc = load_breast_cancer(as_frame=True)
 df_train, df_test = train_test_split(bc.frame, test_size=0.25, stratify=bc.target, random_state=42)
 
-# Fast sub-second table & split audit (L1-L8 taxonomy, zero discovery overhead)
+# Table and split audit (L1-L8 taxonomy, no discovery)
 rep = veripattern.audit(df_train, target="target", test_data=df_test, non_temporal=True, independent_entities=True)
 assert not rep.has_failures
 

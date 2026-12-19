@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veripattern"
-version = "0.9.1"
-description = "VeriPattern (formerly UPI) - Open-source infrastructure for leakage-free ML validation, independent replication, transferability checks, and reusable machine-discovered pattern knowledge."
+version = "0.10.0"
+description = "VeriPattern (formerly UPI) - Local-first leakage auditing and reproducible evaluation for tabular and time-series ML."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -47,6 +47,9 @@ Issues = "https://github.com/ParthivPandya/VeriPattern/issues"
 cli = [
     "typer>=0.12",
     "rich>=13.7",
+]
+parquet = [
+    "pyarrow>=16.0",
 ]
 api = [
     "fastapi>=0.110",

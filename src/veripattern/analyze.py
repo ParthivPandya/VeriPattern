@@ -251,7 +251,10 @@ def _load_input_table(source: Any) -> pd.DataFrame | np.ndarray:
         if suf == ".json":
             return pd.read_json(p)
         if suf == ".parquet":
-            return pd.read_parquet(p)
+            try:
+                return pd.read_parquet(p)
+            except ImportError as exc:
+                raise ImportError("Reading Parquet requires pip install 'veripattern[parquet]'.") from exc
         if suf == ".npy":
             return np.load(p)
         raise ValueError(f"Unsupported file format '{suf}'. Use .csv, .json, .parquet, or .npy.")

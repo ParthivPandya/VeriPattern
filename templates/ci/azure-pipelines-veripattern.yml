@@ -9,6 +9,7 @@ pool:
 
 variables:
   pythonVersion: "3.12"
+  veripatternVersion: "X.Y.Z" # Replace with the published version you validated.
   veripatternConfig: "veripattern.toml"
   trainData: "data/train.csv"
   testData: "data/test.csv"
@@ -23,7 +24,7 @@ steps:
 
   - script: |
       python -m pip install --upgrade pip
-      pip install "veripattern[cli]"
+      python -m pip install "veripattern[cli,parquet]==$(veripatternVersion)"
     displayName: "Install VeriPattern CLI"
 
   - script: |
@@ -36,6 +37,7 @@ steps:
     displayName: "Run VeriPattern Leakage Audit"
 
   - script: |
+      set -e
       veripattern gate "$(trainData)" \
         --target "$(targetColumn)" \
         --test-data "$(testData)" \

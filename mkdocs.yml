@@ -1,5 +1,5 @@
-site_name: VeriPattern Documentation (v0.9.1)
-site_description: Leakage-free ML validation, independent replication provenance, transferability checks, and reusable pattern knowledge infrastructure.
+site_name: VeriPattern Documentation (v0.10.0)
+site_description: Local-first leakage auditing and reproducible evaluation for tabular and time-series ML.
 site_url: https://parthivpandya.github.io/VeriPattern/
 repo_url: https://github.com/ParthivPandya/VeriPattern
 repo_name: ParthivPandya/VeriPattern
@@ -32,6 +32,9 @@ theme:
 
 plugins:
   - search
+
+hooks:
+  - scripts/mkdocs_schemas.py
 
 markdown_extensions:
   - admonition
