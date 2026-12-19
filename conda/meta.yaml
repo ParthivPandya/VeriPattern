@@ -1,5 +1,5 @@
 {% set name = "veripattern" %}
-{% set version = "0.8.0" %}
+{% set version = "0.9.0" %}
 
 package:
   name: {{ name|lower }}
@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
-  sha256: f6eafe88e0f22e11ab08b4014821d9fb0e43475b01dbc4bec516a2c6348b145b
+  sha256: c449bff1e6c5385c92581db12d8aa829e02086ae41c548c38437ced28d99f158
 
 build:
   number: 0
@@ -42,6 +42,7 @@ test:
     - veripattern.sdk
     - veripattern.transfer
     - veripattern.leakage
+    - veripattern.trainguard
   commands:
     - python -c "import veripattern; assert veripattern.__version__ == '{{ version }}'"
 
