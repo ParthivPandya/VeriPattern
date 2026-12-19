@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
@@ -17,6 +18,7 @@ from veripattern import __version__, audit
 
 def run(include_deepchecks: bool) -> dict:
     if include_deepchecks:
+        os.environ["DISABLE_DEEPCHECKS_ANONYMOUS_TELEMETRY"] = "1"
         from deepchecks.tabular import Dataset
         from deepchecks.tabular.checks import TrainTestSamplesMix
 

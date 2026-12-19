@@ -56,16 +56,25 @@ report false alarms, misses, and inconclusive results separately.
 
 ## Comparing exact sample overlap
 
-Run `python scripts/compare_leakage_audits.py` on a checkout. Add `--deepchecks`
-to include its `TrainTestSamplesMix` check with a zero-duplicate threshold
-in a compatible environment. `--output comparison.json` preserves per-case
-outcomes, tool versions, and elapsed times.
+On the public scikit-learn Wine split (seed 42, Python 3.12,
+scikit-learn 1.5.2), VeriPattern 0.10.0, a plain pandas intersection of feature
+rows, and Deepchecks 0.19.1 (`TrainTestSamplesMix`, zero-duplicate threshold)
+all flagged the holdout with 30 planted duplicate samples and accepted the
+unmodified holdout: **one true positive and one true negative per method,
+with no misses or false alarms on these two fixtures**.
 
-On the public scikit-learn Wine split (seed 42, scikit-learn 1.8.0), both
-VeriPattern and a plain pandas feature-row intersection after a scikit-learn
-split flagged the 30 planted duplicate samples and accepted the unmodified
-holdout: **1 true positive, 1 true negative, and no misses or false alarms each**.
-The plain assertion is sufficient if that is the only check you need.
+Run `python scripts/compare_leakage_audits.py` on an installed checkout to
+compare VeriPattern and the plain assertion. To reproduce all three methods,
+use a fresh Python 3.12 environment (the older Deepchecks release needs
+legacy dependencies):
+
+```bash
+python -m pip install . "deepchecks==0.19.1" "numpy==1.26.4" "pandas==2.2.3" "scikit-learn==1.5.2" "ipython<9" "plotly<6" "setuptools<81"
+python scripts/compare_leakage_audits.py --deepchecks --output comparison.json
+```
+
+The JSON preserves per-case outcomes, tool versions, and elapsed times.
+The plain assertion is sufficient if exact overlap is the only check you need.
 The [fold case studies](CASE_STUDIES.md#when-fixing-the-evaluation-lowers-the-score)
 show where the contract adds value: verifying entity separation, feature arrival,
 and label timing in the actual evaluation. Those checks are not part of this
