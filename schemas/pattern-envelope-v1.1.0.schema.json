@@ -1,0 +1,931 @@
+{
+  "$defs": {
+    "ConfidenceDimensions": {
+      "description": "12 independent quality dimensions\u2014never collapsed into a single fake metric.",
+      "properties": {
+        "calculation_notes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Calculation Notes",
+          "type": "object"
+        },
+        "calibration": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calibration"
+        },
+        "context_coverage": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Coverage"
+        },
+        "dataset_diversity": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dataset Diversity"
+        },
+        "discovery_confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Discovery Confidence"
+        },
+        "predictive_performance": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predictive Performance"
+        },
+        "provenance_quality": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provenance Quality"
+        },
+        "replication_strength": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replication Strength"
+        },
+        "sample_coverage": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sample Coverage"
+        },
+        "statistical_confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Statistical Confidence"
+        },
+        "temporal_stability": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temporal Stability"
+        },
+        "transferability": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transferability"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty"
+        }
+      },
+      "title": "ConfidenceDimensions",
+      "type": "object"
+    },
+    "ContextSpec": {
+      "description": "Contextual boundaries and applicability conditions.",
+      "properties": {
+        "applicability_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Applicability Conditions",
+          "type": "array"
+        },
+        "domain": {
+          "default": "general",
+          "title": "Domain",
+          "type": "string"
+        },
+        "environmental_conditions": {
+          "additionalProperties": true,
+          "title": "Environmental Conditions",
+          "type": "object"
+        },
+        "exclusions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclusions",
+          "type": "array"
+        },
+        "initial_conditions": {
+          "additionalProperties": true,
+          "title": "Initial Conditions",
+          "type": "object"
+        },
+        "known_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Known Limitations",
+          "type": "array"
+        },
+        "modality": {
+          "$ref": "#/$defs/Modality",
+          "default": "tabular"
+        },
+        "operating_conditions": {
+          "additionalProperties": true,
+          "title": "Operating Conditions",
+          "type": "object"
+        },
+        "preconditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Preconditions",
+          "type": "array"
+        }
+      },
+      "title": "ContextSpec",
+      "type": "object"
+    },
+    "DiscoveryState": {
+      "enum": [
+        "provisional",
+        "candidate",
+        "refined",
+        "merged",
+        "split"
+      ],
+      "title": "DiscoveryState",
+      "type": "string"
+    },
+    "EvaluationState": {
+      "enum": [
+        "unevaluated",
+        "in_progress",
+        "evaluated",
+        "recalibrated"
+      ],
+      "title": "EvaluationState",
+      "type": "string"
+    },
+    "EvidenceClassification": {
+      "enum": [
+        "observational_association",
+        "predictive_relationship",
+        "causal_hypothesis",
+        "experimentally_supported_causal"
+      ],
+      "title": "EvidenceClassification",
+      "type": "string"
+    },
+    "EvidenceSummary": {
+      "description": "Lightweight summary embedded in PatternDefinition; full records live in EvidenceBundle.",
+      "properties": {
+        "boundary_count": {
+          "default": 0,
+          "title": "Boundary Count",
+          "type": "integer"
+        },
+        "contradictory_count": {
+          "default": 0,
+          "title": "Contradictory Count",
+          "type": "integer"
+        },
+        "dataset_hashes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dataset Hashes",
+          "type": "array"
+        },
+        "dataset_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dataset Refs",
+          "type": "array"
+        },
+        "fingerprint_coverage": {
+          "default": 0.0,
+          "title": "Fingerprint Coverage",
+          "type": "number"
+        },
+        "fingerprint_key_id": {
+          "default": "none",
+          "title": "Fingerprint Key Id",
+          "type": "string"
+        },
+        "fingerprint_key_scope": {
+          "default": "none",
+          "title": "Fingerprint Key Scope",
+          "type": "string"
+        },
+        "fingerprint_method": {
+          "default": "none",
+          "title": "Fingerprint Method",
+          "type": "string"
+        },
+        "independent_replications": {
+          "default": 0,
+          "title": "Independent Replications",
+          "type": "integer"
+        },
+        "known_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Known Limitations",
+          "type": "array"
+        },
+        "negative_count": {
+          "default": 0,
+          "title": "Negative Count",
+          "type": "integer"
+        },
+        "positive_count": {
+          "default": 0,
+          "title": "Positive Count",
+          "type": "integer"
+        },
+        "row_fingerprints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Row Fingerprints",
+          "type": "array"
+        },
+        "sample_count": {
+          "default": 0,
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "source_provenance": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Provenance",
+          "type": "array"
+        },
+        "statistical_assessments": {
+          "additionalProperties": true,
+          "title": "Statistical Assessments",
+          "type": "object"
+        },
+        "validation_methodology": {
+          "default": "unvalidated",
+          "title": "Validation Methodology",
+          "type": "string"
+        }
+      },
+      "title": "EvidenceSummary",
+      "type": "object"
+    },
+    "LifecycleSpec": {
+      "description": "Lifecycle, versioning, and governance status.",
+      "properties": {
+        "deprecated": {
+          "default": false,
+          "title": "Deprecated",
+          "type": "boolean"
+        },
+        "deprecation_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deprecation Reason"
+        },
+        "discovery_state": {
+          "$ref": "#/$defs/DiscoveryState",
+          "default": "provisional"
+        },
+        "evaluation_state": {
+          "$ref": "#/$defs/EvaluationState",
+          "default": "unevaluated"
+        },
+        "evolution_history": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Evolution History",
+          "type": "array"
+        },
+        "review_status": {
+          "default": "pending_review",
+          "title": "Review Status",
+          "type": "string"
+        },
+        "verification_state": {
+          "$ref": "#/$defs/VerificationState",
+          "default": "unverified"
+        },
+        "version_history": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Version History",
+          "type": "array"
+        }
+      },
+      "title": "LifecycleSpec",
+      "type": "object"
+    },
+    "Modality": {
+      "enum": [
+        "tabular",
+        "numerical",
+        "time_series",
+        "sequential",
+        "event_stream",
+        "graph",
+        "text",
+        "document",
+        "code",
+        "image",
+        "audio",
+        "video",
+        "spatial",
+        "logs",
+        "sensor",
+        "multimodal"
+      ],
+      "title": "Modality",
+      "type": "string"
+    },
+    "OutcomeSpec": {
+      "description": "Observed and expected outcomes with explicit uncertainty and evidence classification.",
+      "properties": {
+        "alternative_outcomes": {
+          "items": {},
+          "title": "Alternative Outcomes",
+          "type": "array"
+        },
+        "associated_conditions": {
+          "additionalProperties": true,
+          "title": "Associated Conditions",
+          "type": "object"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "evidence_classification": {
+          "$ref": "#/$defs/EvidenceClassification",
+          "default": "observational_association"
+        },
+        "expected_outcome": {
+          "default": null,
+          "title": "Expected Outcome"
+        },
+        "is_causal_claim": {
+          "default": false,
+          "title": "Is Causal Claim",
+          "type": "boolean"
+        },
+        "observed_outcome": {
+          "default": null,
+          "title": "Observed Outcome"
+        },
+        "outcome_distribution": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Outcome Distribution",
+          "type": "object"
+        },
+        "time_to_outcome_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time To Outcome Seconds"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty"
+        }
+      },
+      "title": "OutcomeSpec",
+      "type": "object"
+    },
+    "PatternFamily": {
+      "enum": [
+        "statistical",
+        "temporal",
+        "sequential",
+        "structural",
+        "semantic",
+        "multimodal",
+        "software",
+        "composed",
+        "novel"
+      ],
+      "title": "PatternFamily",
+      "type": "string"
+    },
+    "RepresentationBundle": {
+      "description": "Multiple typed representations\u2014never collapsed into a single embedding.",
+      "properties": {
+        "detector_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detector Id"
+        },
+        "embedding": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Embedding"
+        },
+        "executable_detector_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Executable Detector Ref"
+        },
+        "graph": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Graph"
+        },
+        "multimodal": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Multimodal"
+        },
+        "numerical_features": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Numerical Features"
+        },
+        "semantic": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semantic"
+        },
+        "symbolic": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Symbolic"
+        },
+        "temporal": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temporal"
+        }
+      },
+      "title": "RepresentationBundle",
+      "type": "object"
+    },
+    "StructureSpec": {
+      "description": "Abstract structural specification of a pattern.",
+      "properties": {
+        "abstract_structure": {
+          "default": "",
+          "title": "Abstract Structure",
+          "type": "string"
+        },
+        "attributes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Attributes",
+          "type": "array"
+        },
+        "constraints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "entities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "events": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "hierarchy": {
+          "additionalProperties": true,
+          "title": "Hierarchy",
+          "type": "object"
+        },
+        "invariants": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Invariants",
+          "type": "array"
+        },
+        "relationships": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Relationships",
+          "type": "array"
+        },
+        "sequences": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Sequences",
+          "type": "array"
+        }
+      },
+      "title": "StructureSpec",
+      "type": "object"
+    },
+    "VerificationState": {
+      "enum": [
+        "discovered",
+        "candidate",
+        "unverified",
+        "evaluated",
+        "preliminary",
+        "replicated",
+        "verified",
+        "contextual",
+        "contested",
+        "contradicted",
+        "rejected",
+        "revalidation_required",
+        "deprecated",
+        "retired"
+      ],
+      "title": "VerificationState",
+      "type": "string"
+    },
+    "VisibilityTier": {
+      "enum": [
+        "public",
+        "organization",
+        "private",
+        "confidential_evidence"
+      ],
+      "title": "VisibilityTier",
+      "type": "string"
+    }
+  },
+  "$id": "https://parthivpandya.github.io/VeriPattern/schemas/pattern-envelope-v1.1.0.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Universal Pattern Envelope (Section 4 & 5).\nRepresents the abstract reusable structure, decoupled from millions of raw occurrences.",
+  "properties": {
+    "algorithm_id": {
+      "default": "manual",
+      "title": "Algorithm Id",
+      "type": "string"
+    },
+    "algorithm_version": {
+      "default": "1.0.0",
+      "title": "Algorithm Version",
+      "type": "string"
+    },
+    "confidence": {
+      "$ref": "#/$defs/ConfidenceDimensions"
+    },
+    "context": {
+      "$ref": "#/$defs/ContextSpec"
+    },
+    "contributor": {
+      "default": "veripattern-discovery-engine",
+      "title": "Contributor",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "dna_snapshot": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dna Snapshot"
+    },
+    "envelope_version": {
+      "default": "1.0.0",
+      "title": "Envelope Version",
+      "type": "string"
+    },
+    "evidence": {
+      "$ref": "#/$defs/EvidenceSummary"
+    },
+    "license": {
+      "default": "Apache-2.0",
+      "title": "License",
+      "type": "string"
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/LifecycleSpec"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "outcomes": {
+      "$ref": "#/$defs/OutcomeSpec"
+    },
+    "parent_pattern_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Pattern Id"
+    },
+    "pattern_family": {
+      "$ref": "#/$defs/PatternFamily"
+    },
+    "pattern_id": {
+      "title": "Pattern Id",
+      "type": "string"
+    },
+    "pattern_type": {
+      "title": "Pattern Type",
+      "type": "string"
+    },
+    "related_pattern_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Related Pattern Ids",
+      "type": "array"
+    },
+    "representations": {
+      "$ref": "#/$defs/RepresentationBundle"
+    },
+    "structure": {
+      "$ref": "#/$defs/StructureSpec"
+    },
+    "tags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "tenant_id": {
+      "default": "default",
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "version": {
+      "default": "1.0.0",
+      "title": "Version",
+      "type": "string"
+    },
+    "visibility": {
+      "$ref": "#/$defs/VisibilityTier",
+      "default": "public"
+    }
+  },
+  "required": [
+    "name",
+    "pattern_family",
+    "pattern_type"
+  ],
+  "title": "PatternDefinition",
+  "type": "object"
+}

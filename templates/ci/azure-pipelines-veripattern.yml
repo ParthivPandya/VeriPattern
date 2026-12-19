@@ -1,0 +1,56 @@
+# Azure DevOps Quality Gate Template for VeriPattern (Audit + TrainGuard Model Gate)
+# Copy into your repository as `azure-pipelines.yml` or reference as a template.
+
+trigger:
+  - main
+
+pool:
+  vmImage: "ubuntu-latest"
+
+variables:
+  pythonVersion: "3.12"
+  veripatternConfig: "veripattern.toml"
+  trainData: "data/train.csv"
+  testData: "data/test.csv"
+  targetColumn: "label"
+  modelEvidenceDir: "artifacts/model-evidence"
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "$(pythonVersion)"
+    displayName: "Use Python $(pythonVersion)"
+
+  - script: |
+      python -m pip install --upgrade pip
+      pip install "veripattern[cli]"
+    displayName: "Install VeriPattern CLI"
+
+  - script: |
+      veripattern audit "$(trainData)" \
+        --target "$(targetColumn)" \
+        --test-data "$(testData)" \
+        --config "$(veripatternConfig)" \
+        --sarif "$(Build.ArtifactStagingDirectory)/veripattern-audit.sarif" \
+        --strict
+    displayName: "Run VeriPattern Leakage Audit"
+
+  - script: |
+      veripattern gate "$(trainData)" \
+        --target "$(targetColumn)" \
+        --test-data "$(testData)" \
+        --config "$(veripatternConfig)" \
+        --format json \
+        --output "$(Build.ArtifactStagingDirectory)/veripattern-gate.json"
+      if [ -d "$(modelEvidenceDir)" ]; then
+        veripattern model verify "$(modelEvidenceDir)"
+        veripattern model gate "$(modelEvidenceDir)" --config "$(veripatternConfig)" --strict
+      fi
+    displayName: "Run VeriPattern Validation & Model Evidence Gate"
+
+  - task: PublishBuildArtifacts@1
+    condition: always()
+    inputs:
+      PathtoPublish: "$(Build.ArtifactStagingDirectory)"
+      ArtifactName: "veripattern-evidence-reports"
+    displayName: "Publish VeriPattern SARIF & Gate Artifacts"

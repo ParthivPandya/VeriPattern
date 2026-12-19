@@ -132,6 +132,55 @@ def compute_calibration_report(
     )
 
 
+def suggest_temperature_scale(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    *,
+    n_bins: int = 10,
+) -> dict[str, Any]:
+    """
+    Estimate an optimal post-hoc temperature scaling factor `T > 0` minimizing NLL
+    over validation probabilities (useful for overconfident deep-learning classifiers).
+    """
+    from scipy.optimize import minimize_scalar
+
+    probs = np.clip(np.asarray(y_prob, dtype=float), 1e-6, 1.0 - 1e-6)
+    y_arr = np.asarray(y_true)
+    if probs.ndim == 1:
+        probs = np.column_stack([1.0 - probs, probs])
+    row_sums = np.sum(probs, axis=1, keepdims=True)
+    probs = np.clip(probs / np.where(row_sums > 0, row_sums, 1.0), 1e-6, 1.0)
+    log_p = np.log(probs)
+    classes = np.unique(y_arr)
+    cmap = {c: i for i, c in enumerate(classes)}
+    y_idx = np.asarray([cmap.get(v, 0) for v in y_arr], dtype=int)
+    y_idx = np.clip(y_idx, 0, probs.shape[1] - 1)
+
+    def _scale_probs(temp: float) -> np.ndarray:
+        scaled = log_p / temp
+        scaled = scaled - np.max(scaled, axis=1, keepdims=True)
+        ex = np.exp(scaled)
+        return ex / np.sum(ex, axis=1, keepdims=True)
+
+    def _nll(temp: float) -> float:
+        sp = _scale_probs(temp)
+        return float(-np.mean(np.log(np.clip(sp[np.arange(len(y_idx)), y_idx], 1e-12, 1.0))))
+
+    opt = minimize_scalar(_nll, bounds=(0.1, 10.0), method="bounded")
+    best_t = float(opt.x)
+    before_rep = compute_calibration_report(y_arr, probs, is_clf=True, n_bins=n_bins)
+    after_probs = _scale_probs(best_t)
+    after_rep = compute_calibration_report(y_arr, after_probs, is_clf=True, n_bins=n_bins)
+    return {
+        "temperature": round(best_t, 4),
+        "nll_before": round(_nll(1.0), 5),
+        "nll_after": round(_nll(best_t), 5),
+        "ece_before": before_rep.ece,
+        "ece_after": after_rep.ece,
+        "improved": bool(after_rep.ece is not None and before_rep.ece is not None and after_rep.ece <= before_rep.ece),
+    }
+
+
 def _perturb_inputs(X: Any, *, sigma: float, missing_fraction: float, seed: int) -> tuple[Any, Any]:
     """Create Gaussian-noisy and partially-masked copies of numeric columns/arrays."""
     rng = np.random.default_rng(seed)

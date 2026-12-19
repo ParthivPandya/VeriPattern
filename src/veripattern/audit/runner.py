@@ -554,6 +554,8 @@ def _run_permutation_backstop(
             n_successful_permutations=0,
             n_failed_permutations=n_failed,
             stopped_early=stopped_early,
+            evidence_tier="screening",
+            is_confirmatory=False,
             null_distribution_scores=[],
             seed=seed,
             n_jobs=n_jobs,
@@ -561,6 +563,8 @@ def _run_permutation_backstop(
             prefit_optimism_gap=prefit_gap,
             uncloned_perm_score=None,
             leak_suspected=False,
+            contamination_suspected=False,
+            signal_beyond_null=False,
             passed=False,
             warnings=warns + ["All permutation runs failed; permutation validity check could not complete."],
         )

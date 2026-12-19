@@ -12,6 +12,7 @@ from veripattern.trainguard.adapters import (
     VeriPatternLightningTrainCallback,
     XGBoostTrainerAdapter,
     resolve_trainer_adapter,
+    validate_trainer_adapter,
 )
 from veripattern.trainguard.automl import AutoMLCandidateResult, AutoMLReport, auto_train
 from veripattern.trainguard.contracts import (
@@ -49,7 +50,7 @@ from veripattern.trainguard.paradigms import (
     verify_unsupervised_clustering,
 )
 from veripattern.trainguard.session import TrainingSession, train
-from veripattern.trainguard.verifier import ModelLearningVerifier, compute_calibration_report
+from veripattern.trainguard.verifier import ModelLearningVerifier, compute_calibration_report, suggest_temperature_scale
 
 __all__ = [
     "AutoMLCandidateResult",
@@ -91,7 +92,9 @@ __all__ = [
     "evaluate_model_gate",
     "fine_tune_llm",
     "resolve_trainer_adapter",
+    "suggest_temperature_scale",
     "train",
+    "validate_trainer_adapter",
     "verify_continual_learning",
     "verify_model_evidence",
     "verify_rag_pipeline",

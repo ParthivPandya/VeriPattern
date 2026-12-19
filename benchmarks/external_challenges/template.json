@@ -1,0 +1,12 @@
+{
+  "submission_id": "EXT-CHAL-EXAMPLE-001",
+  "title": "Post-discharge billing aggregate leakage",
+  "category": "target_encoding_and_resampling",
+  "is_leaky": true,
+  "author": "your-github-handle",
+  "license": "Apache-2.0",
+  "seed": 42,
+  "split_protocol": "Grouped temporal split by patient_id",
+  "expected_taxonomy_ids": ["L2", "L5"],
+  "description": "Describe the real-world leakage mechanism, expected check statuses, and known limitations."
+}

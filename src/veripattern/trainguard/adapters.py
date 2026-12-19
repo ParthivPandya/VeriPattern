@@ -34,7 +34,35 @@ def _safe_model_fingerprint(model: Any) -> str:
         except (TypeError, ValueError, RuntimeError, AttributeError):
             h.update(repr(type(model)).encode("utf-8"))
     elif hasattr(model, "coef_"):
-        h.update(np.asarray(model.coef_).tobytes())
+        h.update(np.asarray(model.coef_, dtype=float).tobytes())
+        if hasattr(model, "intercept_"):
+            h.update(np.asarray(model.intercept_, dtype=float).tobytes())
+    # Capture fitted tree/boosting structure safely without pickle
+    if hasattr(model, "get_booster"):
+        try:
+            dump = model.get_booster().get_dump(dump_format="json")
+            for tree_str in dump:
+                h.update(tree_str.encode("utf-8"))
+        except (TypeError, ValueError, RuntimeError, AttributeError):
+            h.update(b"<xgb_booster_unavailable>")
+    elif hasattr(model, "booster_") and hasattr(model.booster_, "model_to_string"):
+        try:
+            h.update(str(model.booster_.model_to_string()).encode("utf-8"))
+        except (TypeError, ValueError, RuntimeError, AttributeError):
+            h.update(b"<lgb_booster_unavailable>")
+    elif hasattr(model, "feature_importances_"):
+        try:
+            h.update(np.asarray(model.feature_importances_, dtype=float).tobytes())
+        except (TypeError, ValueError, RuntimeError, AttributeError):
+            h.update(b"<feature_importances_unavailable>")
+    for attr in ("classes_", "n_features_in_", "tree_count_"):
+        if hasattr(model, attr):
+            try:
+                h.update(f"{attr}={getattr(model, attr)}".encode())
+            except (TypeError, ValueError, RuntimeError, AttributeError):
+                h.update(f"{attr}=<unavailable>".encode())
+    if hasattr(model, "estimators_") and isinstance(getattr(model, "estimators_", None), (list, tuple)):
+        h.update(f"n_estimators_fitted={len(model.estimators_)}".encode())
     return h.hexdigest()
 
 
@@ -569,6 +597,48 @@ _ADAPTER_PRIORITY: tuple[type[TrainerAdapter], ...] = (
     PyTorchTrainerAdapter,
     SklearnTrainerAdapter,
 )
+
+
+def validate_trainer_adapter(adapter: TrainerAdapter, model: Any) -> dict[str, Any]:
+    """
+    Validate that `adapter` satisfies the common VeriPattern TrainGuard adapter contract
+    for `model` (capability check, required methods, hyperparameter extraction, and
+    deterministic pickle-free artifact identity).
+    """
+    checks: dict[str, bool] = {
+        "is_trainer_adapter": isinstance(adapter, TrainerAdapter),
+        "has_framework_name": bool(getattr(adapter, "framework_name", "")),
+        "supports_model": bool(adapter.supports(model)),
+        "has_fit": callable(getattr(adapter, "fit", None)),
+        "has_predict": callable(getattr(adapter, "predict", None)),
+        "has_predict_proba": callable(getattr(adapter, "predict_proba", None)),
+    }
+    try:
+        hp = adapter.extract_hyperparameters(model)
+        checks["hyperparameters_json_safe"] = isinstance(hp, dict)
+        _ = json.dumps(hp, default=str)
+    except (TypeError, ValueError, RuntimeError, AttributeError):
+        checks["hyperparameters_json_safe"] = False
+
+    sha_a: str | None = None
+    try:
+        info_a = adapter.extract_artifact_info(model)
+        info_b = adapter.extract_artifact_info(model)
+        sha_a = info_a.get("model_sha256")
+        sha_b = info_b.get("model_sha256")
+        checks["artifact_info_has_sha256"] = bool(isinstance(sha_a, str) and len(sha_a) == 64)
+        checks["artifact_identity_deterministic"] = bool(sha_a and sha_a == sha_b)
+    except (TypeError, ValueError, RuntimeError, AttributeError):
+        checks["artifact_info_has_sha256"] = False
+        checks["artifact_identity_deterministic"] = False
+
+    return {
+        "valid": all(checks.values()),
+        "framework": getattr(adapter, "framework_name", "unknown"),
+        "model_sha256": sha_a,
+        "checks": checks,
+        "failed_checks": [k for k, ok in checks.items() if not ok],
+    }
 
 
 def resolve_trainer_adapter(model: Any) -> TrainerAdapter:

@@ -294,6 +294,63 @@ def log_audit_to_wandb(report: Any, wandb_run: Any = None) -> dict[str, Any]:
     return flat
 
 
+def log_training_report_to_mlflow(
+    report: Any,
+    mlflow_client: Any = None,
+    *,
+    artifact_dir: str | None = None,
+) -> dict[str, Any]:
+    """Log a TrainGuard `ModelTrainingReport` (params, metrics, calibration ECE, artifact SHA-256, checks) to MLflow."""
+    raw = report.model_dump(mode="json") if hasattr(report, "model_dump") else dict(report)
+    cfg = raw.get("training_config") or {}
+    art = raw.get("artifact_manifest") or {}
+    ver = raw.get("verification") or {}
+    cal = ver.get("calibration_report") or {}
+    params = {
+        "vp_session_id": str(raw.get("session_id", "")),
+        "vp_framework": str(cfg.get("framework", "unknown")),
+        "vp_estimator_class": str(cfg.get("estimator_class", "unknown")),
+        "vp_task_type": str(cfg.get("task_type", "unknown")),
+        "vp_cv_strategy": str(cfg.get("cv_strategy", "unknown")),
+        "vp_overall_verdict": str(raw.get("overall_verdict", "NOT_EVALUATED")),
+        "vp_model_sha256": str(art.get("model_sha256") or ""),
+    }
+    metrics: dict[str, float] = {
+        str(k): float(v)
+        for k, v in (raw.get("evaluation_metrics") or {}).items()
+        if isinstance(v, (int, float))
+    }
+    if isinstance(cal.get("ece"), (int, float)):
+        metrics["vp_calibration_ece"] = float(cal["ece"])
+    if isinstance(cal.get("brier_score"), (int, float)):
+        metrics["vp_calibration_brier"] = float(cal["brier_score"])
+    metrics["vp_checks_passed"] = float(len(ver.get("passed_checks") or []))
+    metrics["vp_checks_failed"] = float(len(ver.get("failed_checks") or []))
+    metrics["vp_checks_warned"] = float(len(ver.get("warned_checks") or []))
+    metrics["vp_checks_not_evaluated"] = float(len(ver.get("not_evaluated_checks") or []))
+
+    if mlflow_client is not None:
+        if hasattr(mlflow_client, "log_params"):
+            mlflow_client.log_params(params)
+        if hasattr(mlflow_client, "log_metrics"):
+            mlflow_client.log_metrics(metrics)
+        if artifact_dir and hasattr(mlflow_client, "log_artifacts"):
+            mlflow_client.log_artifacts(artifact_dir)
+    return {"params": params, "metrics": metrics}
+
+
+def log_training_report_to_wandb(report: Any, wandb_run: Any = None) -> dict[str, Any]:
+    """Log a TrainGuard `ModelTrainingReport` to a Weights & Biases run."""
+    payload = log_training_report_to_mlflow(report)
+    flat = {
+        **{f"trainguard/{k}": v for k, v in payload["metrics"].items()},
+        **{f"trainguard/{k}": v for k, v in payload["params"].items()},
+    }
+    if wandb_run is not None and hasattr(wandb_run, "log"):
+        wandb_run.log(flat)
+    return flat
+
+
 # Backward-compatible aliases (deprecated in v1.0.0)
 UPITabularPreprocessor = VeriPatternTabularPreprocessor
 UPIPatternFeatureTransformer = VeriPatternPatternFeatureTransformer

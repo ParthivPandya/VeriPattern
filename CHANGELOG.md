@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.9.1] - 2026-12-19
+### Scientific Correctness, TrainGuard Hardening, Universal Evidence Schema, Model Evidence Registry, Research/Scale Programme & v1.0 Readiness
+- **P0 — Scientific & Release Correctness (`audit/runner.py`, `docs/`, release metadata):**
+  - Standardized `LabelPermutationReport` fields (`evidence_tier`, `is_confirmatory`, `contamination_suspected`, `signal_beyond_null`, `attainable_min_p_value`, `stopped_early`, `n_successful_permutations`, `n_failed_permutations`), explicitly setting all confirmatory/signal flags on failed-permutation returns and aligning `docs/index.md`.
+  - Validated `PanelTimeSeriesSplit` / `grouped_walk_forward` / `PurgedEmbargoedSplit` invariants, fixed README examples with automated CI execution (`tests/test_readme_examples.py`), and synchronized version metadata across `pyproject.toml`, `src/veripattern/_version.py`, `sdk/typescript/package.json`, `benchmarks/manifest.json`, `conda/meta.yaml`, `mkdocs.yml`, `README.md`, and docs.
+  - Aligned GitHub Actions `actions/checkout@v7` across `ci.yml`, `release.yml`, and `benchmarks.yml`.
+- **P1 — TrainGuard Foundation & Deep-Learning Verification (`src/veripattern/trainguard/`):**
+  - Extended `_safe_model_fingerprint()` for fitted Scikit-learn (`intercept_`, `classes_`, `n_features_in_`, `estimators_`), XGBoost (`get_booster`), LightGBM (`booster_`), and CatBoost (`feature_importances_`) weights/trees without pickle.
+  - Added `validate_trainer_adapter()` contract checker verifying adapter capability, inference, hyperparameter extraction, and deterministic artifact identity.
+  - Added `suggest_temperature_scale()` / calibration diagnostics in `verifier.py` and verified real XGBoost, LightGBM, PyTorch `nn.Module`, Lightning callback, and Hugging Face callback lifecycles.
+- **P2 — Reproducibility, Model Evidence Registry, Universal Schema & Multi-CI Gates:**
+  - Added `src/veripattern/evidence/schema.py` defining the versioned Universal Evidence Envelope (`1.0.0`) + Model Evidence JSON Schema exporters/validators (`schemas/*.schema.json`).
+  - Added append-only SQLite `ModelEvidenceRegistry` (`src/veripattern/registry/model_registry.py`) supporting bundle registration, comparison, integrity auditing, and gate-enforced promotion (`candidate` -> `staging` -> `production`).
+  - Added `log_training_report_to_mlflow()` and `log_training_report_to_wandb()` in `src/veripattern/adapters/integrations.py`.
+  - Added GitLab CI (`templates/ci/gitlab-ci-veripattern.yml`) and Azure DevOps (`templates/ci/azure-pipelines-veripattern.yml`) quality-gate templates plus `docs/CI_QUALITY_GATES.md`.
+- **P2 — Independent Research Programme, Scale Testing & External Contributions:**
+  - Added `src/veripattern/benchmarks/research_programme.py` with curated OpenML/UCR-UEA benchmark manifest & offline-safe runner, chunked `1M`/`10M`-row streaming scale harness, `validate_challenge_submission()`, and `validate_replication_submission()`.
+  - Added submission templates & guides under `benchmarks/external_challenges/` and `benchmarks/replications/`.
+- **v1.0 Readiness — Schema Stability, Migration Guarantees & External Review Package:**
+  - Added `migrate_evidence_envelope()` and `check_schema_compatibility()` in `src/veripattern/core/migrations.py`.
+  - Added `docs/COMPATIBILITY_POLICY.md` and `docs/EXTERNAL_REVIEW_PACKAGE.md` (threat model, statistical assumptions, known misses, checklists — external sign-offs remain honestly `PENDING_EXTERNAL_REVIEW`).
+
 ## [0.9.0] - 2026-12-19
 ### Evidence Correctness, Purged Nested Validation, Immutable Registry, 210-Scenario Challenge & VeriPattern TrainGuard
 - **VeriPattern TrainGuard (`src/veripattern/trainguard/`, `evidence/bundle.py`, `cli/main.py`, `RFC-0001`):**

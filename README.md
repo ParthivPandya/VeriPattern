@@ -24,7 +24,7 @@
 
 Machine-learning pipelines fail silently when target proxies, full-data target encodings, pre-fitted scalers, repeated entity IDs, near-duplicate samples, or lookahead features contaminate cross-validation or holdout splits.
 
-**VeriPattern** (`veripattern v0.9.0`, evolved from **Universal Pattern Intelligence / UPI**) organizes its local-first platform into three clear products:
+**VeriPattern** (`veripattern v0.9.1`, evolved from **Universal Pattern Intelligence / UPI**) organizes its local-first platform into three clear products:
 
 1. **Product 1 — VeriPattern Audit (`veripattern.audit`):**
    - **Fast Sub-Second Leakage & Pipeline Auditing:** Catches linear & non-linear single-feature proxies (rank ROC-AUC + CV depth-4 tree checks), full-data target encoding (`L5`), globally standardized pre-scaled matrices, near-duplicates (`L6`), inferred entity/timestamp overlap (`L7`), and multi-step `horizon_contamination` (`L2`).

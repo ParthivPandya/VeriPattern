@@ -47,7 +47,7 @@ pipe_rep = veripattern.audit(
     pipe, bc.data, bc.target, cv=5, profile="permutation", n_permutations=19,
     non_temporal=True, independent_entities=True,
 )
-assert pipe_rep.permutation_report is not None and not pipe_rep.permutation_report.leak_suspected
+assert pipe_rep.permutation_report is not None and not pipe_rep.permutation_report.contamination_suspected
 ```
 
 ## Explore the Documentation

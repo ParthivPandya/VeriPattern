@@ -159,6 +159,38 @@ class TrainingMonitor:
                     )
                 )
 
+        # Detect train-vs-val loss divergence (classic deep-learning overfitting)
+        paired_losses = [(e.step, e.train_loss, e.val_loss) for e in self._epochs if e.train_loss is not None and e.val_loss is not None]
+        if len(paired_losses) >= 3:
+            first_gap = paired_losses[0][2] - paired_losses[0][1]
+            last_step, last_tr, last_va = paired_losses[-1]
+            last_gap = last_va - last_tr
+            if last_tr < paired_losses[0][1] * 0.85 and last_gap > max(0.15, first_gap + 0.15):
+                self._alerts.append(
+                    MonitorAlert(
+                        category="overfitting",
+                        severity="warn",
+                        step=last_step,
+                        message=f"Training loss dropped ({paired_losses[0][1]:.4f}->{last_tr:.4f}) while val-train loss gap widened to {last_gap:.4f}.",
+                        recommendation="Apply dropout/weight decay, early stopping, or stronger data augmentation.",
+                    )
+                )
+
+        # Detect flat plateau / potential underfitting when training loss barely moves
+        train_losses = [e.train_loss for e in self._epochs if e.train_loss is not None]
+        if len(train_losses) >= max(5, self.patience):
+            rel_drop = (train_losses[0] - train_losses[-1]) / max(abs(train_losses[0]), 1e-8)
+            if rel_drop < 0.01 and train_losses[-1] > 0.3:
+                self._alerts.append(
+                    MonitorAlert(
+                        category="underfitting",
+                        severity="info",
+                        step=self._epochs[-1].step,
+                        message=f"Training loss plateaued (<1% relative reduction: {train_losses[0]:.4f}->{train_losses[-1]:.4f}).",
+                        recommendation="Check learning rate, optimizer schedule, feature scaling, or model capacity.",
+                    )
+                )
+
     def to_history(self) -> TrainingHistory:
         """Return immutable Pydantic TrainingHistory summary."""
         return TrainingHistory(

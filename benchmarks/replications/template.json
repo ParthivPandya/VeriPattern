@@ -1,0 +1,14 @@
+{
+  "replication_id": "REP-EXAMPLE-001",
+  "pattern_id": "PAT-EXAMPLE-001",
+  "publisher_id": "original-author-org",
+  "replicator_id": "independent-replicator-org",
+  "dataset_id": "independent-cohort-v1",
+  "dataset_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "overlap_status": "DISJOINT",
+  "methodology": "Purged walk-forward 5-fold CV with fold-local preprocessing",
+  "metric_name": "roc_auc",
+  "observed_metric": 0.81,
+  "p_value": 0.01,
+  "license": "CC-BY-4.0"
+}

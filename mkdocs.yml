@@ -1,4 +1,4 @@
-site_name: VeriPattern Documentation (v0.9.0)
+site_name: VeriPattern Documentation (v0.9.1)
 site_description: Leakage-free ML validation, independent replication provenance, transferability checks, and reusable pattern knowledge infrastructure.
 site_url: https://parthivpandya.github.io/VeriPattern/
 repo_url: https://github.com/ParthivPandya/VeriPattern
@@ -57,6 +57,7 @@ nav:
       - Transferability & Drift: TRANSFERABILITY.md
       - Pattern Evolution: PATTERN_EVOLUTION.md
       - Storage Backends: STORAGE_BACKENDS.md
+      - CI Quality Gates: CI_QUALITY_GATES.md
       - Plugin Development: PLUGIN_DEVELOPMENT.md
   - Benchmarks & Research:
       - Reproducible Benchmarks: BENCHMARKS.md
@@ -77,6 +78,8 @@ nav:
       - Privacy: PRIVACY.md
       - Governance: GOVERNANCE.md
       - Maintainers: MAINTAINERS.md
+      - Compatibility & Migration Policy: COMPATIBILITY_POLICY.md
+      - External Review Package: EXTERNAL_REVIEW_PACKAGE.md
       - Release Checklist: RELEASE_CHECKLIST.md
       - License Policy: LICENSE_POLICY.md
       - Brand Decision Record: BRAND_NAME_DECISION.md

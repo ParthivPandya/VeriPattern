@@ -1,0 +1,975 @@
+{
+  "$defs": {
+    "CalibrationReport": {
+      "description": "Probabilistic calibration assessment (ECE, MCE, Brier score, reliability bins).",
+      "properties": {
+        "bins": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "title": "Bins",
+          "type": "array"
+        },
+        "brier_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brier Score"
+        },
+        "ece": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ece"
+        },
+        "evaluated": {
+          "default": false,
+          "title": "Evaluated",
+          "type": "boolean"
+        },
+        "mce": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mce"
+        },
+        "n_bins": {
+          "default": 10,
+          "title": "N Bins",
+          "type": "integer"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "verdict": {
+          "default": "NOT_EVALUATED",
+          "enum": [
+            "PASS",
+            "WARN",
+            "FAIL",
+            "NOT_EVALUATED"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "title": "CalibrationReport",
+      "type": "object"
+    },
+    "DatasetFingerprint": {
+      "description": "Cryptographic and structural fingerprint of train/validation/test splits.",
+      "properties": {
+        "categorical_columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Categorical Columns",
+          "type": "array"
+        },
+        "excluded_columns": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Excluded Columns",
+          "type": "object"
+        },
+        "feature_columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Feature Columns",
+          "type": "array"
+        },
+        "feature_count": {
+          "title": "Feature Count",
+          "type": "integer"
+        },
+        "feature_schema_hash": {
+          "title": "Feature Schema Hash",
+          "type": "string"
+        },
+        "numeric_columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Numeric Columns",
+          "type": "array"
+        },
+        "test_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Test Hash"
+        },
+        "test_rows": {
+          "default": 0,
+          "title": "Test Rows",
+          "type": "integer"
+        },
+        "train_hash": {
+          "title": "Train Hash",
+          "type": "string"
+        },
+        "train_rows": {
+          "title": "Train Rows",
+          "type": "integer"
+        },
+        "val_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Val Hash"
+        },
+        "val_rows": {
+          "default": 0,
+          "title": "Val Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "train_hash",
+        "feature_schema_hash",
+        "train_rows",
+        "feature_count"
+      ],
+      "title": "DatasetFingerprint",
+      "type": "object"
+    },
+    "ModelArtifactManifest": {
+      "description": "Traceable descriptor for the trained model object or serialized artifact.",
+      "properties": {
+        "artifact_format": {
+          "default": "in_memory",
+          "title": "Artifact Format",
+          "type": "string"
+        },
+        "artifact_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Path"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "estimator_class": {
+          "title": "Estimator Class",
+          "type": "string"
+        },
+        "framework": {
+          "title": "Framework",
+          "type": "string"
+        },
+        "model_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Sha256"
+        },
+        "parameter_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parameter Count"
+        },
+        "trainable_parameter_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trainable Parameter Count"
+        }
+      },
+      "required": [
+        "framework",
+        "estimator_class"
+      ],
+      "title": "ModelArtifactManifest",
+      "type": "object"
+    },
+    "ModelLearningVerificationReport": {
+      "description": "Non-aggregated 10-check verification report.\nEach check retains its own explicit PASS | WARN | FAIL | NOT_EVALUATED verdict.",
+      "properties": {
+        "calibration_report": {
+          "$ref": "#/$defs/CalibrationReport"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/VerificationCheckResult"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "counterexamples": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Counterexamples",
+          "type": "array"
+        },
+        "failed_checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failed Checks",
+          "type": "array"
+        },
+        "not_evaluated_checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Not Evaluated Checks",
+          "type": "array"
+        },
+        "passed_checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Passed Checks",
+          "type": "array"
+        },
+        "robustness_report": {
+          "$ref": "#/$defs/RobustnessReport"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "WARN",
+            "FAIL"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "warned_checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warned Checks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "verdict"
+      ],
+      "title": "ModelLearningVerificationReport",
+      "type": "object"
+    },
+    "MonitorAlert": {
+      "description": "Actionable warning or recommendation produced by TrainingMonitor.",
+      "properties": {
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "recommendation": {
+          "title": "Recommendation",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warn",
+            "fail"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step"
+        }
+      },
+      "required": [
+        "category",
+        "severity",
+        "message",
+        "recommendation"
+      ],
+      "title": "MonitorAlert",
+      "type": "object"
+    },
+    "RobustnessReport": {
+      "description": "Input perturbation & missingness stress test report for a trained model.",
+      "properties": {
+        "baseline_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Baseline Score"
+        },
+        "evaluated": {
+          "default": false,
+          "title": "Evaluated",
+          "type": "boolean"
+        },
+        "gaussian_noise_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gaussian Noise Score"
+        },
+        "missing_fraction": {
+          "default": 0.15,
+          "title": "Missing Fraction",
+          "type": "number"
+        },
+        "missingness_degradation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missingness Degradation"
+        },
+        "missingness_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missingness Score"
+        },
+        "noise_degradation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Noise Degradation"
+        },
+        "noise_sigma": {
+          "default": 0.15,
+          "title": "Noise Sigma",
+          "type": "number"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "verdict": {
+          "default": "NOT_EVALUATED",
+          "enum": [
+            "PASS",
+            "WARN",
+            "FAIL",
+            "NOT_EVALUATED"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "title": "RobustnessReport",
+      "type": "object"
+    },
+    "TaskSpec": {
+      "description": "Explicit specification of the ML/AI learning task and split policy.",
+      "properties": {
+        "domain": {
+          "default": "general",
+          "title": "Domain",
+          "type": "string"
+        },
+        "embargo_samples": {
+          "default": 0,
+          "title": "Embargo Samples",
+          "type": "integer"
+        },
+        "forecast_horizon": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Forecast Horizon"
+        },
+        "metric": {
+          "default": "auto",
+          "title": "Metric",
+          "type": "string"
+        },
+        "policy": {
+          "default": "strict",
+          "enum": [
+            "strict",
+            "standard",
+            "permissive"
+          ],
+          "title": "Policy",
+          "type": "string"
+        },
+        "purge_samples": {
+          "default": 0,
+          "title": "Purge Samples",
+          "type": "integer"
+        },
+        "seed": {
+          "default": 42,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "task": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "classification",
+            "binary_classification",
+            "multiclass_classification",
+            "regression",
+            "forecasting",
+            "clustering",
+            "llm_fine_tuning"
+          ],
+          "title": "Task",
+          "type": "string"
+        },
+        "validation": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "stratified",
+            "kfold",
+            "group",
+            "walk_forward",
+            "purged_walk_forward",
+            "sliding_walk_forward",
+            "panel_walk_forward"
+          ],
+          "title": "Validation",
+          "type": "string"
+        }
+      },
+      "title": "TaskSpec",
+      "type": "object"
+    },
+    "TrainingConfig": {
+      "description": "Framework, adapter, and reproducibility configuration for a training run.",
+      "properties": {
+        "adapter": {
+          "title": "Adapter",
+          "type": "string"
+        },
+        "cv_strategy": {
+          "title": "Cv Strategy",
+          "type": "string"
+        },
+        "estimator_class": {
+          "title": "Estimator Class",
+          "type": "string"
+        },
+        "fit_kwargs": {
+          "additionalProperties": true,
+          "title": "Fit Kwargs",
+          "type": "object"
+        },
+        "framework": {
+          "title": "Framework",
+          "type": "string"
+        },
+        "hyperparameters": {
+          "additionalProperties": true,
+          "title": "Hyperparameters",
+          "type": "object"
+        },
+        "metric_name": {
+          "title": "Metric Name",
+          "type": "string"
+        },
+        "policy": {
+          "default": "strict",
+          "enum": [
+            "strict",
+            "standard",
+            "permissive"
+          ],
+          "title": "Policy",
+          "type": "string"
+        },
+        "seed": {
+          "default": 42,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "task_type": {
+          "title": "Task Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "framework",
+        "adapter",
+        "estimator_class",
+        "task_type",
+        "metric_name",
+        "cv_strategy"
+      ],
+      "title": "TrainingConfig",
+      "type": "object"
+    },
+    "TrainingEpochMetric": {
+      "description": "Single step/epoch training telemetry snapshot.",
+      "properties": {
+        "gradient_norm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gradient Norm"
+        },
+        "learning_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Learning Rate"
+        },
+        "step": {
+          "title": "Step",
+          "type": "integer"
+        },
+        "train_loss": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Train Loss"
+        },
+        "train_metric": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Train Metric"
+        },
+        "val_loss": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Val Loss"
+        },
+        "val_metric": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Val Metric"
+        }
+      },
+      "required": [
+        "step"
+      ],
+      "title": "TrainingEpochMetric",
+      "type": "object"
+    },
+    "TrainingHistory": {
+      "description": "Collected training progress, resource telemetry, and diagnostic alerts.",
+      "properties": {
+        "alerts": {
+          "items": {
+            "$ref": "#/$defs/MonitorAlert"
+          },
+          "title": "Alerts",
+          "type": "array"
+        },
+        "duration_seconds": {
+          "default": 0.0,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "early_stop_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Early Stop Reason"
+        },
+        "early_stop_recommended": {
+          "default": false,
+          "title": "Early Stop Recommended",
+          "type": "boolean"
+        },
+        "epochs": {
+          "items": {
+            "$ref": "#/$defs/TrainingEpochMetric"
+          },
+          "title": "Epochs",
+          "type": "array"
+        },
+        "framework": {
+          "title": "Framework",
+          "type": "string"
+        },
+        "nan_or_inf_detected": {
+          "default": false,
+          "title": "Nan Or Inf Detected",
+          "type": "boolean"
+        },
+        "peak_memory_mb": {
+          "default": 0.0,
+          "title": "Peak Memory Mb",
+          "type": "number"
+        },
+        "steps_recorded": {
+          "default": 0,
+          "title": "Steps Recorded",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "framework"
+      ],
+      "title": "TrainingHistory",
+      "type": "object"
+    },
+    "VerificationCheckResult": {
+      "description": "Single independent verdict in the 10-check Model Learning Verification Engine.",
+      "properties": {
+        "check_id": {
+          "title": "Check Id",
+          "type": "string"
+        },
+        "details": {
+          "additionalProperties": true,
+          "title": "Details",
+          "type": "object"
+        },
+        "metric_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric Name"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "observed_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed Value"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "WARN",
+            "FAIL",
+            "NOT_EVALUATED"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_id",
+        "name",
+        "verdict"
+      ],
+      "title": "VerificationCheckResult",
+      "type": "object"
+    }
+  },
+  "$id": "https://parthivpandya.github.io/VeriPattern/schemas/model-evidence-v1.0.0.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Complete end-to-end TrainGuard report returned by TrainingSession.evaluate() / veripattern.train().",
+  "properties": {
+    "artifact_manifest": {
+      "$ref": "#/$defs/ModelArtifactManifest"
+    },
+    "dataset_fingerprint": {
+      "$ref": "#/$defs/DatasetFingerprint"
+    },
+    "evaluation_metrics": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Evaluation Metrics",
+      "type": "object"
+    },
+    "experiment_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Experiment Id"
+    },
+    "leakage_report": {
+      "additionalProperties": true,
+      "title": "Leakage Report",
+      "type": "object"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "overall_verdict": {
+      "enum": [
+        "PASS",
+        "WARN",
+        "FAIL"
+      ],
+      "title": "Overall Verdict",
+      "type": "string"
+    },
+    "pre_training_allowed": {
+      "title": "Pre Training Allowed",
+      "type": "boolean"
+    },
+    "pre_training_reasons": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Pre Training Reasons",
+      "type": "array"
+    },
+    "pre_training_verdict": {
+      "enum": [
+        "PASS",
+        "WARN",
+        "BLOCK"
+      ],
+      "title": "Pre Training Verdict",
+      "type": "string"
+    },
+    "recommendations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Recommendations",
+      "type": "array"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "summary": {
+      "default": "",
+      "title": "Summary",
+      "type": "string"
+    },
+    "task_spec": {
+      "$ref": "#/$defs/TaskSpec"
+    },
+    "training_config": {
+      "$ref": "#/$defs/TrainingConfig"
+    },
+    "training_history": {
+      "$ref": "#/$defs/TrainingHistory"
+    },
+    "verification": {
+      "$ref": "#/$defs/ModelLearningVerificationReport"
+    }
+  },
+  "required": [
+    "session_id",
+    "task_spec",
+    "training_config",
+    "dataset_fingerprint",
+    "pre_training_allowed",
+    "pre_training_verdict",
+    "training_history",
+    "artifact_manifest",
+    "verification",
+    "overall_verdict"
+  ],
+  "title": "ModelTrainingReport",
+  "type": "object"
+}

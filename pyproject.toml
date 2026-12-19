@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veripattern"
-version = "0.9.0"
+version = "0.9.1"
 description = "VeriPattern (formerly UPI) - Open-source infrastructure for leakage-free ML validation, independent replication, transferability checks, and reusable machine-discovered pattern knowledge."
 readme = "README.md"
 license = "Apache-2.0"
