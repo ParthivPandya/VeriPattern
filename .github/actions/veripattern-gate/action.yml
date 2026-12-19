@@ -23,6 +23,10 @@ inputs:
     description: "Fail gate when any check returns NOT_EVALUATED"
     required: false
     default: "false"
+  model-evidence-dir:
+    description: "Optional TrainGuard model-evidence directory to enforce `veripattern model gate`"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -41,3 +45,10 @@ runs:
           ARGS+=(--fail-on-incomplete)
         fi
         veripattern "${ARGS[@]}"
+        if [ -n "${{ inputs.model-evidence-dir }}" ]; then
+          MARGS=(model gate "${{ inputs.model-evidence-dir }}")
+          if [ -n "${{ inputs.config }}" ]; then
+            MARGS+=(--config "${{ inputs.config }}")
+          fi
+          veripattern "${MARGS[@]}"
+        fi

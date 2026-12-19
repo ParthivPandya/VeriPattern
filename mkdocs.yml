@@ -84,6 +84,7 @@ nav:
           - ADR-001 Pattern Envelope: adr/ADR-001-universal-pattern-envelope.md
           - ADR-002 Local-First No Mandatory LLM: adr/ADR-002-local-first-no-mandatory-llm.md
           - RFC Template: rfcs/0000-template.md
+          - RFC-0001 TrainGuard: rfcs/0001-trainguard-training-lifecycle.md
   - Historical v0.5.0 Baseline Archives:
       - Project Baseline Audit: PROJECT_BASELINE_AUDIT.md
       - Current Capability Matrix: CURRENT_CAPABILITY_MATRIX.md

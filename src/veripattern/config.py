@@ -52,11 +52,25 @@ class AuditThresholdsConfig(BaseModel):
     n_jobs: int = -1
 
 
+class ModelGatePolicyConfig(BaseModel):
+    """Configurable deployment gate policy loaded from `veripattern.toml` `[model_gate]`."""
+
+    require_signature: bool = False
+    require_complete_verification: bool = False
+    allow_warn: bool = True
+    max_ece: float | None = 0.18
+    min_baseline_margin: float = 0.0
+    required_checks: list[str] = Field(
+        default_factory=lambda: ["unseen_data", "baseline_comparison", "overfit_memorization", "reproducibility"]
+    )
+
+
 class VeriPatternConfig(BaseModel):
     """Project-level `veripattern.toml` configuration with auditable suppressions."""
 
     source_path: str | None = None
     thresholds: AuditThresholdsConfig = Field(default_factory=AuditThresholdsConfig)
+    model_gate: ModelGatePolicyConfig = Field(default_factory=ModelGatePolicyConfig)
     suppressions: list[SuppressionRule] = Field(default_factory=list)
 
 
@@ -118,8 +132,11 @@ def load_veripattern_config(config_path: str | Path | None = None) -> VeriPatter
                     )
                 )
 
+    mg_raw = raw.get("model_gate") if isinstance(raw.get("model_gate"), dict) else {}
+
     return VeriPatternConfig(
         source_path=str(candidate),
         thresholds=AuditThresholdsConfig(**{k: v for k, v in th_raw.items() if k in AuditThresholdsConfig.model_fields}),
+        model_gate=ModelGatePolicyConfig(**{k: v for k, v in mg_raw.items() if k in ModelGatePolicyConfig.model_fields}),
         suppressions=sup_list,
     )

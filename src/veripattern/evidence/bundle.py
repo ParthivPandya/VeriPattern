@@ -42,6 +42,27 @@ REQUIRED_EVIDENCE_FILES = (
     "provenance.json",
 )
 
+MODEL_EVIDENCE_REQUIRED_FILES = (
+    "evidence.json",
+    "model-card.json",
+    "model-artifact-manifest.json",
+    "training-config.json",
+    "dataset-manifest.json",
+    "dataset-fingerprint.json",
+    "feature-schema.json",
+    "split-manifest.json",
+    "training-history.json",
+    "hyperparameters.json",
+    "evaluation-metrics.json",
+    "calibration-report.json",
+    "robustness-report.json",
+    "leakage-report.json",
+    "transfer-report.json",
+    "experiment-lineage.json",
+    "software-environment.json",
+    "provenance.json",
+)
+
 
 class EvidenceVerificationResult(BaseModel):
     """Structured result from verifying an exported `veripattern-evidence/` bundle."""
@@ -233,14 +254,26 @@ def export_evidence_bundle(
             "recommendations": rep_dict.get("recommendations", []),
         },
     )
+    return _finalize_checksums_and_signature(
+        out,
+        REQUIRED_EVIDENCE_FILES,
+        private_pem=private_pem,
+        signer_id=signer_id,
+    )
 
-    lines: list[str] = []
-    for fname in REQUIRED_EVIDENCE_FILES:
-        lines.append(f"{_file_sha256(out / fname)}  {fname}")
-    checksum_text = "\n".join(lines) + "\n"
-    checksum_bytes = checksum_text.encode("utf-8")
-    checksum_path = out / "checksums.sha256"
-    checksum_path.write_bytes(checksum_bytes)
+
+def _finalize_checksums_and_signature(
+    out: Path,
+    required_files: tuple[str, ...],
+    *,
+    private_pem: bytes | None = None,
+    signer_id: str = "",
+) -> Path:
+    sig_dir = out / "signatures"
+    sig_dir.mkdir(parents=True, exist_ok=True)
+    lines = [f"{_file_sha256(out / fname)}  {fname}" for fname in required_files]
+    checksum_bytes = ("\n".join(lines) + "\n").encode("utf-8")
+    (out / "checksums.sha256").write_bytes(checksum_bytes)
 
     if private_pem is not None:
         priv = load_pem_private_key(private_pem, password=None)
@@ -264,6 +297,150 @@ def export_evidence_bundle(
     return out
 
 
+def export_model_evidence_bundle(
+    training_report: Any,
+    output_dir: str | Path,
+    *,
+    git_commit: str | None = None,
+    private_pem: bytes | None = None,
+    signer_id: str = "",
+) -> Path:
+    """
+    Export a portable, checksummed, optionally Ed25519-signed TrainGuard `model-evidence/` bundle
+    recording model card, artifact manifest, training history, calibration, robustness, leakage, and provenance.
+    """
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    rep = training_report.model_dump(mode="json") if hasattr(training_report, "model_dump") else dict(training_report)
+    ver = rep.get("verification") or {}
+    fp = rep.get("dataset_fingerprint") or {}
+    cfg = rep.get("training_config") or {}
+    spec = rep.get("task_spec") or {}
+    art = rep.get("artifact_manifest") or {}
+    hist = rep.get("training_history") or {}
+
+    checks = ver.get("checks", [])
+    tests_skipped = [c.get("check_id") for c in checks if c.get("verdict") == "NOT_EVALUATED"]
+    tests_failed = [c.get("check_id") for c in checks if c.get("verdict") == "FAIL"]
+
+    _write_json(
+        out / "evidence.json",
+        {
+            "bundle_schema_version": "1.0.0",
+            "bundle_type": "model_training",
+            "veripattern_version": __version__,
+            "exported_at": datetime.now(UTC).isoformat(),
+            "session_id": rep.get("session_id"),
+            "experiment_id": rep.get("experiment_id"),
+            "overall_verdict": rep.get("overall_verdict"),
+            "summary": rep.get("summary", ""),
+            "tests_ran": [c.get("check_id") for c in checks if c.get("verdict") != "NOT_EVALUATED"],
+            "tests_skipped": tests_skipped,
+            "tests_failed": tests_failed,
+            "limitations": rep.get("limitations", []),
+        },
+    )
+    _write_json(
+        out / "model-card.json",
+        {
+            "session_id": rep.get("session_id"),
+            "domain": spec.get("domain"),
+            "task_type": cfg.get("task_type"),
+            "framework": cfg.get("framework"),
+            "estimator_class": cfg.get("estimator_class"),
+            "overall_verdict": rep.get("overall_verdict"),
+            "verification_checks": checks,
+            "limitations": rep.get("limitations", []),
+            "recommendations": rep.get("recommendations", []),
+        },
+    )
+    _write_json(out / "model-artifact-manifest.json", art)
+    _write_json(out / "training-config.json", cfg)
+    _write_json(
+        out / "dataset-manifest.json",
+        {
+            "domain": spec.get("domain"),
+            "target": spec.get("target"),
+            "train_rows": fp.get("train_rows"),
+            "val_rows": fp.get("val_rows"),
+            "test_rows": fp.get("test_rows"),
+            "feature_count": fp.get("feature_count"),
+        },
+    )
+    _write_json(out / "dataset-fingerprint.json", fp)
+    _write_json(
+        out / "feature-schema.json",
+        {
+            "feature_schema_hash": fp.get("feature_schema_hash"),
+            "feature_columns": fp.get("feature_columns", []),
+            "numeric_columns": fp.get("numeric_columns", []),
+            "categorical_columns": fp.get("categorical_columns", []),
+            "excluded_columns": fp.get("excluded_columns", {}),
+        },
+    )
+    _write_json(
+        out / "split-manifest.json",
+        {
+            "cv_strategy": cfg.get("cv_strategy"),
+            "train_rows": fp.get("train_rows"),
+            "val_rows": fp.get("val_rows"),
+            "test_rows": fp.get("test_rows"),
+            "train_hash": fp.get("train_hash"),
+            "val_hash": fp.get("val_hash"),
+            "test_hash": fp.get("test_hash"),
+        },
+    )
+    _write_json(out / "training-history.json", hist)
+    _write_json(out / "hyperparameters.json", cfg.get("hyperparameters", {}))
+    _write_json(
+        out / "evaluation-metrics.json",
+        {
+            "metrics": rep.get("evaluation_metrics", {}),
+            "verification_summary": ver.get("summary", ""),
+            "verification_verdict": ver.get("verdict"),
+            "checks": checks,
+        },
+    )
+    _write_json(out / "calibration-report.json", ver.get("calibration_report", {}))
+    _write_json(out / "robustness-report.json", ver.get("robustness_report", {}))
+    _write_json(out / "leakage-report.json", rep.get("leakage_report", {}))
+    _write_json(
+        out / "transfer-report.json",
+        next((c for c in checks if c.get("check_id") == "transfer_verification"), {}),
+    )
+    _write_json(
+        out / "experiment-lineage.json",
+        {
+            "session_id": rep.get("session_id"),
+            "experiment_id": rep.get("experiment_id"),
+            "model_sha256": art.get("model_sha256"),
+            "train_hash": fp.get("train_hash"),
+            "test_hash": fp.get("test_hash"),
+        },
+    )
+    _write_json(out / "software-environment.json", capture_runtime_environment())
+    prov_meta = capture_manifest_provenance()
+    _write_json(
+        out / "provenance.json",
+        {
+            "veripattern_version": __version__,
+            "code_sha256": compute_code_fingerprint(),
+            "source_tree_hash": prov_meta["source_tree_hash"],
+            "wheel_sha256": prov_meta["wheel_sha256"],
+            "dependency_lock_hash": prov_meta["dependency_lock_hash"],
+            "git_commit": git_commit or prov_meta["git_commit"] or "unavailable",
+            "dirty_working_tree": prov_meta["dirty_working_tree"],
+            "experiment_id": rep.get("experiment_id"),
+        },
+    )
+    return _finalize_checksums_and_signature(
+        out,
+        MODEL_EVIDENCE_REQUIRED_FILES,
+        private_pem=private_pem,
+        signer_id=signer_id,
+    )
+
+
 def verify_evidence_bundle(
     bundle_dir: str | Path,
     *,
@@ -273,28 +450,14 @@ def verify_evidence_bundle(
 ) -> EvidenceVerificationResult:
     """Verify artifact completeness, SHA-256 checksums, version compatibility, and optional Ed25519 signature."""
     root = Path(bundle_dir)
-    if not root.is_dir():
-        return EvidenceVerificationResult(
-            bundle_path=str(root),
-            complete=False,
-            integrity_verified=False,
-            signature_verified=False,
-            version_compatible=False,
-            missing_files=list(REQUIRED_EVIDENCE_FILES) + ["checksums.sha256"],
-            signature_message="bundle_directory_not_found",
-        )
-
-    missing = [f for f in REQUIRED_EVIDENCE_FILES if not (root / f).is_file()]
-    if not (root / "checksums.sha256").is_file():
-        missing.append("checksums.sha256")
-    if not (root / "signatures").is_dir():
-        missing.append("signatures/")
-
+    required_files = REQUIRED_EVIDENCE_FILES
     pkg_ver = ""
     ver_compat = False
     if (root / "evidence.json").is_file():
         try:
             ev_data = json.loads((root / "evidence.json").read_text(encoding="utf-8"))
+            if ev_data.get("bundle_type") == "model_training":
+                required_files = MODEL_EVIDENCE_REQUIRED_FILES
             pkg_ver = str(ev_data.get("veripattern_version", ""))
             if pkg_ver:
                 major_bundle = pkg_ver.split(".")[0]
@@ -302,6 +465,23 @@ def verify_evidence_bundle(
                 ver_compat = major_bundle == major_cur
         except json.JSONDecodeError:
             ver_compat = False
+
+    if not root.is_dir():
+        return EvidenceVerificationResult(
+            bundle_path=str(root),
+            complete=False,
+            integrity_verified=False,
+            signature_verified=False,
+            version_compatible=False,
+            missing_files=list(required_files) + ["checksums.sha256"],
+            signature_message="bundle_directory_not_found",
+        )
+
+    missing = [f for f in required_files if not (root / f).is_file()]
+    if not (root / "checksums.sha256").is_file():
+        missing.append("checksums.sha256")
+    if not (root / "signatures").is_dir():
+        missing.append("signatures/")
 
     mismatches: list[str] = []
     recorded_map: dict[str, str] = {}
@@ -311,7 +491,7 @@ def verify_evidence_bundle(
             parts = line.strip().split(None, 1)
             if len(parts) == 2:
                 recorded_map[parts[1].strip()] = parts[0].strip()
-        for req in REQUIRED_EVIDENCE_FILES:
+        for req in required_files:
             if req not in recorded_map and req not in missing:
                 mismatches.append(f"{req}:not_listed_in_checksums")
         for fname, expected_hash in recorded_map.items():

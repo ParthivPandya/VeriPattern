@@ -505,6 +505,55 @@ def evidence_verify(
         raise typer.Exit(code=1)
 
 
+model_app = typer.Typer(name="model", help="Verify TrainGuard model-evidence bundles and enforce deployment quality gates.")
+app.add_typer(model_app, name="model")
+
+
+@model_app.command("verify")
+def model_verify(
+    evidence_dir: Path = typer.Argument(..., help="Path to TrainGuard model-evidence directory"),
+    public_key: Path | None = typer.Option(None, "--public-key", help="Optional Ed25519 public PEM"),
+) -> None:
+    """Verify completeness, checksums, and signature of an exported model-evidence bundle."""
+    from veripattern.trainguard.gate import verify_model_evidence
+
+    pem = public_key.read_bytes() if public_key is not None else None
+    res = verify_model_evidence(evidence_dir, public_pem=pem)
+    console.print_json(res.model_dump_json(indent=2))
+    if not res.integrity_verified or (public_key is not None and not res.signature_verified):
+        raise typer.Exit(code=1)
+
+
+@model_app.command("gate")
+def model_gate(
+    evidence_dir: Path = typer.Argument(..., help="Path to TrainGuard model-evidence directory"),
+    config: Path | None = typer.Option(None, "--config", help="Optional veripattern.toml config path"),
+    public_key: Path | None = typer.Option(None, "--public-key", help="Optional Ed25519 public PEM"),
+    require_signature: bool | None = typer.Option(None, "--require-signature", help="Require valid Ed25519 signature"),
+    require_complete: bool | None = typer.Option(None, "--require-complete", help="Fail if any verification check is NOT_EVALUATED"),
+    strict: bool = typer.Option(False, "--strict", help="Treat WARN checks as blocking"),
+    output: Path | None = typer.Option(None, "--out", "--output", help="Optional JSON output path"),
+) -> None:
+    """Enforce TrainGuard deployment quality policy against an exported model-evidence bundle."""
+    from veripattern.trainguard.gate import evaluate_model_gate
+
+    pem = public_key.read_bytes() if public_key is not None else None
+    dec = evaluate_model_gate(
+        evidence_dir,
+        config=config,
+        public_pem=pem,
+        require_signature=require_signature,
+        require_complete_verification=require_complete,
+        strict=strict,
+    )
+    txt = dec.model_dump_json(indent=2)
+    if output is not None:
+        output.write_text(txt, encoding="utf-8")
+    console.print_json(txt)
+    if not dec.allowed:
+        raise typer.Exit(code=1)
+
+
 @app.command()
 def gate(
     source: Path = typer.Argument(..., help="Training dataset CSV, JSON, Parquet, or NPY"),

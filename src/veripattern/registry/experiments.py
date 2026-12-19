@@ -25,7 +25,27 @@ def _utc_now() -> datetime:
 
 def capture_runtime_environment() -> dict[str, str]:
     """Capture installed library versions for reproducible experiment provenance."""
-    pkgs = ("veripattern", "numpy", "scipy", "pandas", "scikit-learn", "pydantic", "joblib", "xgboost", "lightgbm", "torch")
+    pkgs = (
+        "veripattern",
+        "numpy",
+        "scipy",
+        "pandas",
+        "scikit-learn",
+        "pydantic",
+        "joblib",
+        "xgboost",
+        "lightgbm",
+        "catboost",
+        "torch",
+        "lightning",
+        "transformers",
+        "peft",
+        "trl",
+        "tensorflow",
+        "optuna",
+        "mlflow",
+        "wandb",
+    )
     out: dict[str, str] = {}
     for pkg in pkgs:
         try:

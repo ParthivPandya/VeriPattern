@@ -29,6 +29,9 @@ def test_pyproject_core_is_slim_and_all_extra_matches_union():
     union_pkgs = sorted({pkg for name in expected_runtime_extras for pkg in extras[name]})
     assert sorted(set(extras["all"])) == union_pkgs
 
+    for tg_extra in ("lightning", "transformers", "llm", "tensorflow", "catboost", "optuna", "mlflow", "wandb", "tracking"):
+        assert tg_extra in extras, f"Missing expected TrainGuard optional-dependency group '{tg_extra}'"
+
 
 def test_lazy_api_and_cli_import_errors_suggest_correct_extras(monkeypatch):
     monkeypatch.setitem(sys.modules, "fastapi", None)

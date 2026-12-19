@@ -66,6 +66,37 @@ gbdt = [
 ml = [
     "torch>=2.2",
 ]
+lightning = [
+    "lightning>=2.2",
+]
+transformers = [
+    "transformers>=4.40",
+]
+llm = [
+    "transformers>=4.40",
+    "peft>=0.10",
+    "trl>=0.8",
+    "accelerate>=0.29",
+]
+tensorflow = [
+    "tensorflow>=2.16",
+]
+catboost = [
+    "catboost>=1.2",
+]
+optuna = [
+    "optuna>=3.6",
+]
+mlflow = [
+    "mlflow>=2.12",
+]
+wandb = [
+    "wandb>=0.17",
+]
+tracking = [
+    "mlflow>=2.12",
+    "wandb>=0.17",
+]
 mcp = [
     "fastmcp>=2.0",
 ]
