@@ -23,9 +23,14 @@ pipe_report = veripattern.audit(
     pipeline,
     X,
     y,
-    cv=5,                          # int, sklearn splitter, or "walk_forward" / "purged_walk_forward" / "panel_walk_forward" / "group"
-    profile="permutation",         # "fast" | "standard" | "permutation" | "strict"
-    n_permutations=19,             # >= 19 gives p_min <= 0.05 resolution; auto structure-preserving nulls
+    cv=5,                          # int, sklearn splitter, or "walk_forward" / "purged_walk_forward" / "panel_walk_forward" / "grouped_walk_forward" / "group"
+    profile="permutation",         # "fast" | "standard" | "permutation" | "confirmatory" | "strict"
+    n_permutations=19,             # >= 19 gives p_min <= 0.05; profile="confirmatory" runs >= 199 with no early stopping
+    purge_samples=0,               # optional explicit purge gap rows for purged/panel CV
+    embargo_samples=0,             # optional embargo rows after test boundaries
+    label_end_times=None,          # optional label end-time column/series for overlapping-label purging
+    sort_timestamps=False,         # preserve original row IDs and sort chronologically if True
+    strict_timestamps=False,       # reject unsorted timestamps unless sort_timestamps=True
     n_jobs=-1,
     non_temporal=True,
     independent_entities=True,
@@ -66,12 +71,20 @@ report = veripattern.analyze(
 - `veripattern.ExperimentRegistry`: SQLite provenance, `get_holdout_reuse_report`, `detect_stale_evidence`, lineage, and deterministic `replay`.
 - **Offline Quantitative & Time-Series Validation (`numpy`/`pandas` zero-network):**
   - `PurgedEmbargoedSplit`, `PlaceboValidator`, `evaluate_cross_index_transfer`, `deflated_performance_probability`, `white_reality_check`, `holm_bonferroni_adjust`, `validate_series`.
-- **CI/CD & Reporting:** `export_sarif`, `export_model_info_sheet`, `export_evidence_bundle`, `verify_evidence_bundle`, `ValidationFirewall`, `FalsificationEngine`, `ReplicationProgrammeRegistry`, `pytest11` fixture `veripattern_audit`.
+- **CI/CD & Reporting:** `export_sarif`, `export_model_info_sheet`, `export_evidence_bundle`, `export_model_evidence_bundle`, `verify_evidence_bundle`, `ValidationFirewall`, `FalsificationEngine`, `ReplicationProgrammeRegistry`, `pytest11` fixture `veripattern_audit`.
 
-## 4. REST API, CLI & TypeScript SDK
+## 4. VeriPattern TrainGuard (`TrainingSession`, `veripattern.train`, AutoML & LLM Fine-Tuning)
+- `veripattern.TrainingSession`: `prepare(...) -> fit(model) -> verify() -> export("./model-evidence")`.
+- `veripattern.train(model, data, target=..., test_data=...)`: one-call framework-native training wrapper (Scikit-learn, XGBoost, LightGBM, CatBoost, PyTorch, Lightning, HF Transformers, Keras) with `TrainingMonitor` and the 10-check non-aggregated `ModelLearningVerifier`.
+- `veripattern.auto_train(...)`: leakage-safe CV / Optuna candidate selection with `deflated_performance_probability`.
+- `veripattern.audit_llm_dataset(...)` & `veripattern.fine_tune_llm(...)`: prompt/completion/benchmark contamination checks and Transformers/PEFT/TRL provenance.
+- `veripattern.verify_model_evidence(...)` & `veripattern.evaluate_model_gate(...)`: deployment quality gates over `model-evidence/` + `[model_gate]` in `veripattern.toml`.
+
+## 5. REST API, CLI & TypeScript SDK
 - **CLI (`veripattern` / deprecated `upi`):**
   - `veripattern audit <source>` (`--target`, `--test-data`, `--permutation-test`, `--sarif`, `--info-sheet`, `--config`, `--strict`)
   - `veripattern gate <source>` (`--format json|sarif|info_sheet`, `--config`, `--output`, `--require-complete`)
+  - `veripattern model verify <evidence-dir>` & `veripattern model gate <evidence-dir>` (`--config`, `--public-key`, `--require-signature`, `--require-complete`, `--strict`)
   - `veripattern analyze <source>` (`--discover / --audit-only`, `--sarif`, `--info-sheet`, `--evidence-dir`, `--cards-json`)
   - `veripattern validate-suite`, `evidence verify`, `discover`, `search`, `inspect`, `validate`, `applicability`, `compare`, `export`, `install`, `publish`, `uninstall`, `update`, `ui`, `benchmark`, `serve`, `mcp`.
 - **REST & TypeScript SDK:** FastAPI OpenAPI at `/docs` (`veripattern serve`) and `VeriPatternClient` (`sdk/typescript/veripattern-client.ts`).

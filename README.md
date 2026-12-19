@@ -14,7 +14,7 @@
 
 *Audit datasets, scikit-learn `Pipeline`s, text/image splits, and overlapping-label time series for data leakage in sub-second CPU execution—with 4-state `not_evaluated` honesty, SARIF v2.1.0 CI gates, and optional fold-local knowledge discovery without requiring an LLM, GPU, or cloud backend.*
 
-[Quickstart (`veripattern.audit`)](#-quickstart) · [L1–L8 Leakage Taxonomy](#-l1l8-leakage-taxonomy) · [Pipeline & Permutation Audit](#2-audit-datasets--real-sklearn-pipelines-veripatternaudit) · [Reproducible Benchmarks](#-reproducible-benchmarks-veripattern-v080-seed42) · [CLI & Integrations](#-cli-pytest-sarif--framework-integrations) · [Docs](#-documentation-index)
+[Quickstart (`veripattern.audit`)](#-quickstart) · [L1–L8 Leakage Taxonomy](#-l1l8-leakage-taxonomy) · [Pipeline & Permutation Audit](#2-audit-datasets--real-sklearn-pipelines-veripatternaudit) · [TrainGuard](#5-veripattern-trainguard-trainingsession--veripatterntrain) · [Reproducible Benchmarks](#-reproducible-benchmarks-veripattern-v090-seed42) · [CLI & Integrations](#-cli-pytest-sarif--framework-integrations) · [Docs](#-documentation-index)
 
 </div>
 
@@ -72,7 +72,16 @@ pip install "veripattern[postgres]"  # PostgreSQL + pgvector backend
 pip install "veripattern[duckdb]"    # DuckDB analytics backend
 pip install "veripattern[mcp]"       # FastMCP server for AI agents
 pip install "veripattern[s3]"        # S3-compatible artifact storage (boto3)
-pip install "veripattern[all]"       # All optional runtime extras
+pip install "veripattern[all]"       # All core runtime extras (cli, api, gbdt, ml, postgres, duckdb, mcp, s3)
+
+# Dedicated TrainGuard & tracking extras
+pip install "veripattern[lightning]"    # PyTorch Lightning callback & lifecycle
+pip install "veripattern[transformers]" # Hugging Face Transformers integration
+pip install "veripattern[llm]"          # Transformers + PEFT (LoRA/QLoRA) + TRL + Accelerate
+pip install "veripattern[catboost]"     # CatBoost adapter
+pip install "veripattern[tensorflow]"   # TensorFlow / Keras callback & adapter
+pip install "veripattern[optuna]"       # Optuna hyperparameter optimization inside CV
+pip install "veripattern[tracking]"     # MLflow + Weights & Biases tracking
 ```
 
 > **Migrating from `upi-engine` (`UPI`)?** Read [`docs/MIGRATION_GUIDE.md`](docs/MIGRATION_GUIDE.md).
@@ -132,7 +141,10 @@ pipe_audit = veripattern.audit(
 assert pipe_audit.permutation_report is not None
 assert pipe_audit.permutation_report.observed_cv_score > 0.98
 assert pipe_audit.permutation_report.permuted_cv_mean < 0.60
-assert pipe_audit.permutation_report.attainable_min_p_value == pytest.approx(0.05) if "pytest" in globals() else True
+assert abs(pipe_audit.permutation_report.attainable_min_p_value - 0.05) < 1e-9
+assert pipe_audit.permutation_report.contamination_suspected is False
+assert pipe_audit.permutation_report.signal_beyond_null is True
+assert pipe_audit.permutation_report.evidence_tier == "screening"  # Use profile="confirmatory" (>= 199 perms) for confirmatory evidence
 ```
 
 ### 3. Chronological Walk-Forward Analysis, Nested CV & Holdout Report (`veripattern.analyze`)
@@ -221,6 +233,41 @@ ok, tier, _ = verify_replication_manifest(signed, trusted_keys=store)
 assert ok and tier.value == "INDEPENDENTLY_AUDITED"
 ```
 
+### 5. VeriPattern TrainGuard (`TrainingSession` & `veripattern.train`)
+
+```python
+import tempfile
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+import veripattern
+
+rng = np.random.default_rng(7)
+X_tr = rng.normal(size=(120, 4))
+y_tr = ((1.2 * X_tr[:, 0] - 0.8 * X_tr[:, 1] + rng.normal(0, 0.3, 120)) > 0).astype(int)
+X_te = rng.normal(size=(40, 4))
+y_te = ((1.2 * X_te[:, 0] - 0.8 * X_te[:, 1] + rng.normal(0, 0.3, 40)) > 0).astype(int)
+
+session = veripattern.TrainingSession(
+    task="binary_classification",
+    target="fraud",
+    validation="stratified",
+    policy="strict",
+    seed=7,
+)
+session.prepare(pd.DataFrame(X_tr, columns=["a", "b", "c", "d"]), y_tr, X_test=pd.DataFrame(X_te, columns=["a", "b", "c", "d"]), y_test=y_te)
+session.fit(LogisticRegression(max_iter=300, random_state=7))
+report = session.verify()
+assert report.overall_verdict in ("PASS", "WARN")
+assert len(report.verification.checks) == 10
+
+with tempfile.TemporaryDirectory() as tmp:
+    bundle_dir = session.export(Path(tmp) / "model-evidence")
+    assert veripattern.verify_model_evidence(bundle_dir).integrity_verified
+    assert veripattern.evaluate_model_gate(bundle_dir).allowed
+```
+
 ---
 
 ## 📊 Reproducible Benchmarks (`veripattern v0.9.0`, `seed=42`)
@@ -259,6 +306,10 @@ veripattern analyze data.csv --target y --audit-only --html report.html
 veripattern analyze data.csv --target y --timestamp ts --test-data holdout.csv --validation walk_forward --horizon 1 --evidence-dir ./veripattern-evidence
 veripattern validate-suite data.csv --target y --timestamp ts --label-end-col label_end --horizon 1
 veripattern evidence verify ./veripattern-evidence
+
+# TrainGuard model-evidence integrity & deployment quality gate
+veripattern model verify ./model-evidence
+veripattern model gate ./model-evidence --config veripattern.toml
 ```
 
 - **`veripattern.toml`:** Configure `[thresholds]` and audited `[suppressions]` (every suppressed check retains its rationale in `suppressed_checks`).
