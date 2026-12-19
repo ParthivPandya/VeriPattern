@@ -319,7 +319,7 @@ class TransferabilityEngine:
         }
         splits: list[tuple[np.ndarray, np.ndarray]] = []
         skipped_folds = 0
-        if strategy in ("walk_forward", "purged_walk_forward", "sliding_walk_forward", "panel_walk_forward"):
+        if strategy in ("walk_forward", "purged_walk_forward", "sliding_walk_forward", "panel_walk_forward", "grouped_walk_forward"):
             ts_series: pd.Series | None = None
             end_series: pd.Series | None = None
             order_map: np.ndarray | None = None
@@ -353,7 +353,7 @@ class TransferabilityEngine:
                     ts_meta["warnings"].append(
                         "Irregular timestamp intervals detected; ensure label/purge windows reflect elapsed time."
                     )
-                if ts_series.duplicated().any() and strategy != "panel_walk_forward":
+                if ts_series.duplicated().any() and strategy not in ("panel_walk_forward", "grouped_walk_forward"):
                     ts_meta["warnings"].append(
                         "Duplicate timestamps detected; boundary rows sharing timestamps with test fold are excluded from train."
                     )
@@ -382,8 +382,8 @@ class TransferabilityEngine:
                         "label_end_times unavailable; sample-count purge/embargo applied without verified outcome end timestamps."
                     )
 
-            gap = purge_samples if strategy in ("purged_walk_forward", "panel_walk_forward") or purge_samples > 0 else 0
-            emb = embargo_samples if strategy in ("purged_walk_forward", "panel_walk_forward") or embargo_samples > 0 else 0
+            gap = purge_samples if strategy in ("purged_walk_forward", "panel_walk_forward", "grouped_walk_forward") or purge_samples > 0 else 0
+            emb = embargo_samples if strategy in ("purged_walk_forward", "panel_walk_forward", "grouped_walk_forward") or embargo_samples > 0 else 0
             if embargo_pct > 0.0:
                 emb = max(emb, round(len(y) * float(embargo_pct)))
             ts_meta["purge_samples"] = int(gap)
@@ -393,7 +393,28 @@ class TransferabilityEngine:
             )
 
             raw_candidates: list[tuple[np.ndarray, np.ndarray]] = []
-            if strategy == "panel_walk_forward" and ts_series is not None:
+            if strategy == "grouped_walk_forward" and ts_series is not None and groups_work is not None:
+                unique_grps = np.unique(groups_work)
+                if len(unique_grps) < 2:
+                    raise ValueError("grouped_walk_forward requires at least 2 distinct groups.")
+                g_folds = min(k_folds, len(unique_grps))
+                g_splitter = GroupKFold(n_splits=g_folds)
+                ts_np = ts_series.to_numpy()
+                unique_ts_sorted = pd.Index(ts_series.drop_duplicates().sort_values())
+                split_cut_idx = max(1, len(unique_ts_sorted) // 2)
+                cutoff_ts = unique_ts_sorted[split_cut_idx]
+                for tr_g_idx, te_g_idx in g_splitter.split(np.arange(len(y_work)), y_work, groups=groups_work):
+                    te_after = te_g_idx[ts_np[te_g_idx] >= cutoff_ts]
+                    if len(te_after) == 0:
+                        te_after = te_g_idx
+                    t_te_min = ts_np[te_after].min()
+                    tr_before = tr_g_idx[ts_np[tr_g_idx] < t_te_min]
+                    if gap > 0 and len(tr_before) > gap:
+                        tr_before = tr_before[:-gap]
+                    if emb > 0 and len(tr_before) > emb + 1:
+                        tr_before = tr_before[:-emb]
+                    raw_candidates.append((tr_before, te_after))
+            elif strategy == "panel_walk_forward" and ts_series is not None:
                 unique_ts = pd.Index(ts_series.drop_duplicates().sort_values())
                 if len(unique_ts) < 4:
                     raise ValueError("panel_walk_forward requires at least 4 distinct chronological timestamps across panel observations.")
@@ -1890,7 +1911,7 @@ class PurgedEmbargoedSplit:
 class PanelTimeSeriesSplit:
     """
     Dedicated chronological panel time-series splitter ensuring all groups respect shared temporal
-    train/validation cutoffs with optional sample purging, embargo, and timestamp sorting preserving row map.
+    train/validation cutoffs with optional sample purging, embargo, group isolation, and timestamp sorting.
     """
 
     def __init__(
@@ -1900,13 +1921,17 @@ class PanelTimeSeriesSplit:
         purge_samples: int = 0,
         embargo_samples: int = 0,
         sort_timestamps: bool = False,
+        group_isolation: bool = False,
         timestamps: Any | None = None,
+        label_end_times: Any | None = None,
     ) -> None:
         self.n_splits = n_splits
         self.purge_samples = purge_samples
         self.embargo_samples = embargo_samples
         self.sort_timestamps = sort_timestamps
+        self.group_isolation = group_isolation
         self._timestamps = timestamps
+        self._label_end_times = label_end_times
         self.last_meta_: dict[str, Any] = {}
 
     def get_n_splits(self, X: Any = None, y: Any = None, groups: Any = None) -> int:
@@ -1924,19 +1949,21 @@ class PanelTimeSeriesSplit:
         eff_ts = timestamps if timestamps is not None else self._timestamps
         if eff_ts is None:
             raise ValueError("PanelTimeSeriesSplit requires `timestamps` either at init or in split().")
+        eff_end = label_end_times if label_end_times is not None else self._label_end_times
         y_arr = np.asarray(y) if y is not None else np.zeros(len(X), dtype=int)
+        cv_mode = "grouped_walk_forward" if (self.group_isolation and groups is not None) else "panel_walk_forward"
         splits, _, meta = TransferabilityEngine._build_splits_with_meta(
             X,
             y_arr,
             is_clf=y is not None and len(np.unique(y_arr)) <= 10,
             groups=groups,
-            cv_strategy="panel_walk_forward",
+            cv_strategy=cv_mode,
             n_splits=self.n_splits,
             purge_samples=self.purge_samples,
             embargo_samples=self.embargo_samples,
             seed=42,
             timestamps=eff_ts,
-            label_end_times=label_end_times,
+            label_end_times=eff_end,
             require_timestamps=True,
             sort_timestamps=self.sort_timestamps,
         )

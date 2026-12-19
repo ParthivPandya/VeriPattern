@@ -49,6 +49,8 @@ class LabelPermutationReport(BaseModel):
     n_successful_permutations: int = 0
     n_failed_permutations: int = 0
     stopped_early: bool = False
+    evidence_tier: Literal["screening", "confirmatory"] = "screening"
+    is_confirmatory: bool = False
     null_distribution_scores: list[float] = Field(default_factory=list)
     seed: int = 42
     n_jobs: int
@@ -56,6 +58,8 @@ class LabelPermutationReport(BaseModel):
     prefit_optimism_gap: float | None = None
     uncloned_perm_score: float | None = None
     leak_suspected: bool = False
+    contamination_suspected: bool = False
+    signal_beyond_null: bool = False
     passed: bool = True
     warnings: list[str] = Field(default_factory=list)
 
@@ -69,6 +73,12 @@ class AuditSuiteReport(BaseModel):
     has_failures: bool
     elapsed_ms: float
     profile: str = "fast"
+    cv_strategy_used: str = "auto"
+    purge_verified: bool = False
+    purge_samples: int = 0
+    embargo_samples: int = 0
+    purge_rationale: str | None = None
+    timestamp_manifest: dict[str, Any] = Field(default_factory=dict)
     sample_count: int
     feature_count: int
     pipeline_inspected: str | None = None
@@ -148,6 +158,39 @@ def _load_audit_input(source: Any) -> Any:
     return source
 
 
+def _resolve_cv_strategy_name(
+    cv: Any,
+    *,
+    is_clf: bool,
+    groups: Any | None,
+    timestamps: Any | None,
+    purge_samples: int = 0,
+    embargo_samples: int = 0,
+) -> str:
+    if isinstance(cv, str):
+        if cv != "auto":
+            return cv
+        if timestamps is not None and groups is not None:
+            return "panel_walk_forward"
+        if timestamps is not None:
+            return "purged_walk_forward" if (purge_samples > 0 or embargo_samples > 0) else "walk_forward"
+        if groups is not None:
+            return "group"
+        return "stratified" if is_clf else "kfold"
+    if isinstance(cv, TimeSeriesSplit):
+        return "walk_forward"
+    if isinstance(cv, GroupKFold):
+        return "group"
+    if isinstance(cv, (int, KFold, StratifiedKFold)):
+        return "kfold"
+    cls_name = type(cv).__name__
+    if "Panel" in cls_name:
+        return "panel_walk_forward"
+    if "Purged" in cls_name:
+        return "purged_walk_forward"
+    return "custom"
+
+
 def _build_cv_splitter(
     cv: Any,
     y_arr: np.ndarray,
@@ -155,20 +198,43 @@ def _build_cv_splitter(
     is_clf: bool,
     groups: Any | None,
     timestamps: Any | None,
+    purge_samples: int = 0,
+    embargo_samples: int = 0,
+    label_end_times: Any | None = None,
+    sort_timestamps: bool = False,
     seed: int,
 ) -> Any:
     if not isinstance(cv, (int, str)):
         return cv
     n_splits = int(cv) if isinstance(cv, int) else 5
     n_splits = max(2, min(n_splits, max(2, len(y_arr) // 4)))
-    if cv == "purged_walk_forward":
-        from veripattern.transfer.engine import PurgedEmbargoedSplit
-
-        return PurgedEmbargoedSplit(n_splits=n_splits)
-    if cv == "panel_walk_forward" and timestamps is not None:
+    if cv in ("panel_walk_forward", "grouped_walk_forward") or (
+        cv == "auto" and timestamps is not None and groups is not None
+    ):
         from veripattern.transfer.engine import PanelTimeSeriesSplit
 
-        return PanelTimeSeriesSplit(n_splits=n_splits, timestamps=timestamps)
+        if timestamps is not None:
+            return PanelTimeSeriesSplit(
+                n_splits=n_splits,
+                purge_samples=purge_samples,
+                embargo_samples=embargo_samples,
+                sort_timestamps=sort_timestamps,
+                group_isolation=(cv == "grouped_walk_forward"),
+                timestamps=timestamps,
+                label_end_times=label_end_times,
+            )
+    if cv == "purged_walk_forward" or (
+        cv == "auto" and timestamps is not None and (purge_samples > 0 or embargo_samples > 0 or label_end_times is not None)
+    ):
+        from veripattern.transfer.engine import PurgedEmbargoedSplit
+
+        return PurgedEmbargoedSplit(
+            n_splits=n_splits,
+            purge_samples=purge_samples,
+            embargo_samples=embargo_samples,
+            timestamps=timestamps,
+            label_end_times=label_end_times,
+        )
     if cv == "walk_forward" or (cv == "auto" and timestamps is not None):
         return TimeSeriesSplit(n_splits=n_splits)
     if (cv == "group" or (cv == "auto" and groups is not None)) and groups is not None:
@@ -204,25 +270,37 @@ def _score_estimator_cv(
         mname = "r2"
         scoring = make_scorer(r2_score)
 
-    if not do_clone:
-        # Evaluate already-fitted estimator across CV test slices directly to expose pre-fit leakage
+    from veripattern.transfer.engine import PanelTimeSeriesSplit, PurgedEmbargoedSplit
+
+    needs_manual_loop = (not do_clone) or isinstance(cv_splitter, (PanelTimeSeriesSplit, PurgedEmbargoedSplit))
+    if needs_manual_loop:
+        # Evaluate across CV splits safely (handles already-fitted leak probing and unequal/single-class panel slices).
         vals: list[float] = []
         split_iter = cv_splitter.split(X_in, y_in, groups) if groups is not None else cv_splitter.split(X_in, y_in)
-        for _, te_idx in split_iter:
+        for tr_idx, te_idx in split_iter:
             X_te = X_in.iloc[te_idx] if isinstance(X_in, pd.DataFrame) else X_in[te_idx]
             y_te = y_in[te_idx]
             if len(np.unique(y_te)) < 2 and is_clf:
                 continue
-            if scoring == "roc_auc" and hasattr(estimator, "predict_proba"):
-                probs = estimator.predict_proba(X_te)[:, 1]
+            if do_clone:
+                X_tr = X_in.iloc[tr_idx] if isinstance(X_in, pd.DataFrame) else X_in[tr_idx]
+                y_tr = y_in[tr_idx]
+                if is_clf and len(np.unique(y_tr)) < 2:
+                    continue
+                mdl = clone(estimator)
+                mdl.fit(X_tr, y_tr)
+            else:
+                mdl = estimator
+            if scoring == "roc_auc" and hasattr(mdl, "predict_proba"):
+                probs = mdl.predict_proba(X_te)[:, 1]
                 vals.append(float(roc_auc_score(y_te, probs)))
             elif is_clf:
-                preds = estimator.predict(X_te)
+                preds = mdl.predict(X_te)
                 from sklearn.metrics import balanced_accuracy_score
 
                 vals.append(float(balanced_accuracy_score(y_te, preds)))
             else:
-                preds = estimator.predict(X_te)
+                preds = mdl.predict(X_te)
                 vals.append(float(r2_score(y_te, preds)))
         return float(np.mean(vals)) if vals else 0.0, mname
 
@@ -333,10 +411,15 @@ def _run_permutation_backstop(
     cv: Any,
     groups: Any | None,
     timestamps: Any | None,
+    purge_samples: int = 0,
+    embargo_samples: int = 0,
+    label_end_times: Any | None = None,
+    sort_timestamps: bool = False,
     metric: str,
     n_permutations: int,
     permutation_strategy: str = "auto",
     adaptive_stop: bool = False,
+    confirmatory: bool = False,
     n_jobs: int,
     seed: int,
 ) -> LabelPermutationReport:
@@ -372,7 +455,18 @@ def _run_permutation_backstop(
                 else Ridge(random_state=seed)
             )
 
-    splitter = _build_cv_splitter(cv, y_model, is_clf=is_clf, groups=groups, timestamps=timestamps, seed=seed)
+    splitter = _build_cv_splitter(
+        cv,
+        y_model,
+        is_clf=is_clf,
+        groups=groups,
+        timestamps=timestamps,
+        purge_samples=purge_samples,
+        embargo_samples=embargo_samples,
+        label_end_times=label_end_times,
+        sort_timestamps=sort_timestamps,
+        seed=seed,
+    )
     obs_score, metric_name = _score_estimator_cv(
         est, X_eval, y_model, splitter, is_clf=is_clf, is_binary=is_binary, metric=metric, groups=groups, do_clone=True
     )
@@ -411,9 +505,10 @@ def _run_permutation_backstop(
         except (ValueError, TypeError, AttributeError, RuntimeError):
             return None
 
+    eff_adaptive = False if confirmatory else adaptive_stop
     raw_scores: list[float | None] = []
     stopped_early = False
-    if adaptive_stop and req_n > 19:
+    if eff_adaptive and req_n > 19:
         batch_sz = 19
         for start in range(0, len(perms), batch_sz):
             chunk = perms[start : start + batch_sz]
@@ -519,6 +614,14 @@ def _run_permutation_backstop(
         )
     if p_val > 0.15 and obs_score > chance + 0.02:
         warns.append(f"Observed CV score {obs_score:.3f} is not statistically distinguishable from null noise (p={p_val:.3f}).")
+    if stopped_early:
+        warns.append(
+            "Adaptive early stopping halted permutations early; result is screening evidence rather than a fixed-sample confirmatory p-value."
+        )
+
+    is_conf = bool(confirmatory and not stopped_early and len(ok_scores) >= 199)
+    ev_tier: Literal["screening", "confirmatory"] = "confirmatory" if is_conf else "screening"
+    sig_beyond_null = bool((not leak_suspected) and (p_val <= 0.05) and (obs_score > chance + 0.02))
 
     _ = DummyClassifier
     return LabelPermutationReport(
@@ -535,6 +638,8 @@ def _run_permutation_backstop(
         n_successful_permutations=len(ok_scores),
         n_failed_permutations=n_failed,
         stopped_early=stopped_early,
+        evidence_tier=ev_tier,
+        is_confirmatory=is_conf,
         null_distribution_scores=[round(s, 4) for s in ok_scores],
         seed=seed,
         n_jobs=n_jobs,
@@ -542,6 +647,8 @@ def _run_permutation_backstop(
         prefit_optimism_gap=prefit_gap,
         uncloned_perm_score=round(uncloned_perm, 4) if uncloned_perm is not None else None,
         leak_suspected=leak_suspected,
+        contamination_suspected=leak_suspected,
+        signal_beyond_null=sig_beyond_null,
         passed=not leak_suspected,
         warnings=warns,
     )
@@ -559,17 +666,21 @@ def audit(
     timestamp: str | Any | None = None,
     timestamps: Any | None = None,
     sort_timestamps: bool = False,
+    strict_timestamps: bool = False,
     groups: str | Any | None = None,
     groups_test: Any | None = None,
     cv: Any = "auto",
     forecast_horizon: int | None = None,
+    purge_samples: int = 0,
+    embargo_samples: int = 0,
+    label_end_times: str | Any | None = None,
     preprocessors: list[Any] | None = None,
     feature_selectors: list[Any] | None = None,
     non_temporal: bool = False,
     independent_entities: bool = False,
     metric: str = "auto",
     adversarial_check: bool = True,
-    profile: Literal["fast", "standard", "permutation", "strict"] = "fast",
+    profile: Literal["fast", "standard", "permutation", "confirmatory", "strict"] = "fast",
     run_permutation_test: bool | None = None,
     n_permutations: int = 19,
     permutation_strategy: str = "auto",
@@ -613,6 +724,7 @@ def audit(
     ts_col = timestamp if isinstance(timestamp, str) and timestamp in df.columns else None
     grp_col = groups if isinstance(groups, str) and groups in df.columns else None
     tgt_col = target if isinstance(target, str) and target in df.columns else None
+    end_col = label_end_times if isinstance(label_end_times, str) and label_end_times in df.columns else None
 
     if tgt_col and y_input is None:
         y_input = df[tgt_col].to_numpy()
@@ -624,10 +736,24 @@ def audit(
         else (pd.Series(timestamp) if timestamp is not None and ts_col is None else (df[ts_col] if ts_col else None))
     )
     grp_vec = df[grp_col].to_numpy() if grp_col else (np.asarray(groups) if groups is not None else None)
+    end_vec = (
+        df[end_col]
+        if end_col
+        else (pd.Series(label_end_times) if label_end_times is not None and not isinstance(label_end_times, str) else None)
+    )
 
-    if ts_vec is not None and sort_timestamps:
+    timestamp_manifest: dict[str, Any] = {
+        "timestamps_supplied": ts_vec is not None,
+        "monotonic": None,
+        "sorted_by_veripattern": False,
+        "original_row_ids_preserved": False,
+    }
+    if ts_vec is not None:
         ts_parsed = pd.to_datetime(ts_vec, errors="coerce")
-        if not ts_parsed.isna().any() and not ts_parsed.is_monotonic_increasing:
+        has_bad_ts = bool(ts_parsed.isna().any())
+        is_mono = bool((not has_bad_ts) and ts_parsed.is_monotonic_increasing)
+        timestamp_manifest["monotonic"] = is_mono
+        if sort_timestamps and not has_bad_ts and not is_mono:
             order = np.argsort(ts_parsed.to_numpy(), kind="mergesort")
             df = df.iloc[order].reset_index(drop=True)
             ts_vec = ts_vec.iloc[order].reset_index(drop=True)
@@ -635,9 +761,24 @@ def audit(
                 y_vec = y_vec[order]
             if grp_vec is not None:
                 grp_vec = grp_vec[order]
-            pipeline_findings.append("Sorted records chronologically by timestamp while maintaining aligned row mapping.")
+            if end_vec is not None:
+                end_vec = end_vec.iloc[order].reset_index(drop=True)
+            timestamp_manifest["monotonic"] = True
+            timestamp_manifest["sorted_by_veripattern"] = True
+            timestamp_manifest["original_row_ids_preserved"] = True
+            timestamp_manifest["sample_row_mapping_preview"] = [int(i) for i in order[:10]]
+            pipeline_findings.append("Sorted records chronologically by timestamp while preserving original row index mapping.")
+        elif not is_mono:
+            if strict_timestamps or profile == "strict":
+                raise ValueError(
+                    "Temporal audit blocked in strict mode: timestamps are not monotonically sorted. "
+                    "Pass `sort_timestamps=True` or pre-sort records chronologically."
+                )
+            pipeline_findings.append(
+                "Non-monotonic timestamps supplied with `sort_timestamps=False`; chronological ordering is unverified."
+            )
 
-    drop_cols = [c for c in (tgt_col, ts_col, grp_col) if c is not None and c in df.columns]
+    drop_cols = [c for c in (tgt_col, ts_col, grp_col, end_col) if c is not None and c in df.columns]
     X_features = df.drop(columns=drop_cols) if drop_cols else df
 
     split_source = test_data if test_data is not None else X_test
@@ -686,14 +827,28 @@ def audit(
         holdout_reuse_cnt = int(hr.get("reuse_count", 0))
         holdout_reuse_info = hr
 
-    cv_label = (
-        cv
-        if isinstance(cv, str)
-        else (
-            "walk_forward"
-            if isinstance(cv, TimeSeriesSplit)
-            else ("group" if isinstance(cv, GroupKFold) else ("kfold" if isinstance(cv, (int, KFold, StratifiedKFold)) else "custom"))
+    eff_purge = int(purge_samples)
+    if cv == "purged_walk_forward" and eff_purge == 0 and forecast_horizon is not None and forecast_horizon > 0:
+        eff_purge = int(forecast_horizon)
+    eff_embargo = int(embargo_samples)
+    purge_verified = bool(end_vec is not None or eff_purge > 0 or eff_embargo > 0)
+    purge_rationale = (
+        f"label_end_times={'supplied' if end_vec is not None else 'none'}, "
+        f"purge_samples={eff_purge}, embargo_samples={eff_embargo}"
+    )
+    if cv == "purged_walk_forward" and not purge_verified:
+        pipeline_findings.append(
+            "Purging not verified: `cv='purged_walk_forward'` selected without `label_end_times`, `purge_samples`, or `forecast_horizon`."
         )
+
+    inferred_is_clf = bool(y_vec is not None and _infer_target_kind(y_vec)[0])
+    cv_label = _resolve_cv_strategy_name(
+        cv,
+        is_clf=inferred_is_clf,
+        groups=grp_vec,
+        timestamps=ts_vec,
+        purge_samples=eff_purge,
+        embargo_samples=eff_embargo,
     )
 
     leakage_rep = LeakageAuditor().audit(
@@ -716,12 +871,17 @@ def audit(
     )
 
     perm_rep: LabelPermutationReport | None = None
+    is_conf_profile = profile == "confirmatory"
     eff_perm_enabled = (
         bool(run_permutation_test)
         if run_permutation_test is not None
-        else (estimator_obj is not None or profile in ("permutation", "strict"))
+        else (estimator_obj is not None or profile in ("permutation", "confirmatory", "strict"))
     )
-    eff_n_perms = max(n_permutations, 49) if profile == "strict" else n_permutations
+    eff_n_perms = (
+        max(n_permutations, 199)
+        if is_conf_profile
+        else (max(n_permutations, 49) if profile == "strict" else n_permutations)
+    )
     if eff_perm_enabled and y_vec is not None and len(X_features) >= 12:
         eff_jobs = n_jobs if n_jobs != -1 else cfg.thresholds.n_jobs
         perm_rep = _run_permutation_backstop(
@@ -731,10 +891,15 @@ def audit(
             cv=cv,
             groups=grp_vec,
             timestamps=ts_vec,
+            purge_samples=eff_purge,
+            embargo_samples=eff_embargo,
+            label_end_times=end_vec,
+            sort_timestamps=sort_timestamps,
             metric=metric,
             n_permutations=eff_n_perms,
             permutation_strategy=permutation_strategy,
             adaptive_stop=adaptive_stop,
+            confirmatory=is_conf_profile,
             n_jobs=eff_jobs,
             seed=seed,
         )
@@ -796,6 +961,12 @@ def audit(
         has_failures=has_fail,
         elapsed_ms=elapsed_ms,
         profile=profile,
+        cv_strategy_used=cv_label,
+        purge_verified=purge_verified,
+        purge_samples=eff_purge,
+        embargo_samples=eff_embargo,
+        purge_rationale=purge_rationale,
+        timestamp_manifest=timestamp_manifest,
         sample_count=len(X_features),
         feature_count=int(X_features.shape[1]),
         pipeline_inspected=type(estimator_obj).__name__ if estimator_obj is not None else None,

@@ -89,6 +89,8 @@ class ValidationFirewall:
             "walk_forward",
             "purged_walk_forward",
             "sliding_walk_forward",
+            "panel_walk_forward",
+            "grouped_walk_forward",
         ):
             blocking.append(
                 f"Temporal timestamps supplied with non-chronological cv_strategy='{cv_strategy}'."

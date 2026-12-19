@@ -64,9 +64,12 @@ def test_high_level_analyze_tabular_with_replication_and_html_json(tmp_path):
     # Verify lineage, stale evidence detection, and exact replay
     lineage = reg.get_lineage(rep.experiment_id)
     assert lineage["knowledge_artifacts"]["verified_pattern_ids"]
-    assert lineage["model_artifact_ref"] == "LogisticRegression"
+    assert lineage["estimator_name"] == "LogisticRegression"
+    assert lineage["model_artifact_ref"] is None
+    assert lineage["model_artifact_uri"] is None
 
     replay_res = reg.replay(rep.experiment_id, df_train)
+    assert replay_res["replay_status"] == "CONFIG_ONLY_RERUN"
     assert replay_res["exact_metric_match"] is True
     assert replay_res["replay_experiment_id"] != rep.experiment_id
     assert rep.experiment_id in reg.get_lineage(replay_res["replay_experiment_id"])["parent_experiment_id"]

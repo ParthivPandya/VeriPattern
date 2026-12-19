@@ -1349,7 +1349,13 @@ class LeakageAuditor:
                 arr_raw = num_df.to_numpy(dtype=float)
                 if np.isfinite(arr_raw).all() and np.allclose(arr_raw[1:, :-1], arr_raw[:-1, 1:], atol=1e-6):
                     rolling_overlap_detected = True
-            non_temporal_cv = cv_strategy not in ("walk_forward", "purged_walk_forward", "sliding_walk_forward")
+            non_temporal_cv = cv_strategy not in (
+                "walk_forward",
+                "purged_walk_forward",
+                "sliding_walk_forward",
+                "panel_walk_forward",
+                "grouped_walk_forward",
+            )
             if rolling_overlap_detected and non_temporal_cv:
                 raw_checks.append(
                     LeakageCheckResult(
@@ -1436,7 +1442,11 @@ class LeakageAuditor:
                     remediation="Set forecast_horizon >= 1 to align features at time t with targets at t + horizon.",
                 )
             )
-        elif forecast_horizon >= 2 and cv_strategy not in ("purged_walk_forward", "panel_walk_forward"):
+        elif forecast_horizon >= 2 and cv_strategy not in (
+            "purged_walk_forward",
+            "panel_walk_forward",
+            "grouped_walk_forward",
+        ):
             raw_checks.append(
                 LeakageCheckResult(
                     check_id="horizon_contamination",

@@ -468,13 +468,16 @@ class TrainingSession:
                 metric_name=m_name,
                 seed=self.spec.seed,
                 estimator_name=self._artifact_manifest.estimator_class,
+                estimator_factory_id=type(self._model).__name__,
                 hyperparameters=self._training_config.hyperparameters,
                 split_manifest={
                     "train_rows": self._fingerprint.train_rows,
                     "val_rows": self._fingerprint.val_rows,
                     "test_rows": self._fingerprint.test_rows,
                 },
-                model_artifact_ref=self._artifact_manifest.model_sha256,
+                model_artifact_uri=self._artifact_manifest.artifact_path,
+                model_artifact_sha256=self._artifact_manifest.model_sha256,
+                model_artifact_ref=self._artifact_manifest.artifact_path,
                 leakage_status=lr_dict.get("overall_assessment", "NOT_EVALUATED"),
                 leakage_passed=not bool(lr_dict.get("has_failures", False)),
                 transfer_verdict=ver_report.verdict,
@@ -535,6 +538,14 @@ class TrainingSession:
             private_pem=private_pem,
             signer_id=signer_id,
         )
+
+    def verify(self, **kwargs: Any) -> ModelTrainingReport:
+        """Convenience alias for `evaluate(...)` matching the TrainGuard lifecycle spec."""
+        return self.evaluate(**kwargs)
+
+    def export(self, output_dir: str | Path, **kwargs: Any) -> Path:
+        """Convenience alias for `export_evidence(...)` matching the TrainGuard lifecycle spec."""
+        return self.export_evidence(output_dir, **kwargs)
 
 
 def train(

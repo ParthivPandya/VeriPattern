@@ -893,12 +893,12 @@ def analyze(
         },
     }
 
-    est_params: dict[str, Any] = {}
-    if resolved_est is not None and hasattr(resolved_est, "get_params"):
-        try:
-            est_params = {str(k): str(v) for k, v in resolved_est.get_params(deep=False).items()}
-        except (TypeError, ValueError, RuntimeError):
-            est_params = {}
+    from veripattern.registry.experiments import serialize_typed_params
+
+    est_params: dict[str, Any] = serialize_typed_params(resolved_est, deep=False)
+    nested_pipe_params: dict[str, Any] = (
+        serialize_typed_params(resolved_est, deep=True) if hasattr(resolved_est, "steps") else {}
+    )
     split_manifest = {
         "validation_requested": validation,
         "cv_strategy_used": eff_cv,
@@ -949,10 +949,14 @@ def analyze(
             metric_name=transfer_rep.metric_name if transfer_rep else (test_rep.metric_name if test_rep else metric),
             seed=seed,
             estimator_name=transfer_rep.estimator_used if transfer_rep else (test_rep.estimator_used if test_rep else type(resolved_est).__name__ if resolved_est else "auto"),
+            estimator_factory_id=type(resolved_est).__name__ if resolved_est is not None else None,
             hyperparameters=est_params,
+            nested_pipeline_params=nested_pipe_params,
             discovered_pattern_ids=[c.pattern.pattern_id for c in cands],
             verified_pattern_ids=verified_ids,
-            model_artifact_ref=transfer_rep.estimator_used if transfer_rep else (test_rep.estimator_used if test_rep else None),
+            model_artifact_uri=None,
+            model_artifact_sha256=None,
+            model_artifact_ref=None,
             leakage_status=leakage_rep.overall_assessment,
             leakage_passed=leakage_rep.passed,
             transfer_verdict=transfer_rep.verdict if transfer_rep else (test_rep.verdict if test_rep else None),

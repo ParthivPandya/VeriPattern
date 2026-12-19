@@ -11,6 +11,7 @@ import sqlite3
 import subprocess  # nosec B404
 import sys
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -155,6 +156,83 @@ def compute_code_fingerprint(obj: Any = None) -> str:
     return h.hexdigest()
 
 
+def _builtin_sklearn_factory(cls: type[Any]) -> Callable[..., Any]:
+    def _build(**kwargs: Any) -> Any:
+        sig = inspect.signature(cls.__init__)
+        valid = {k: v for k, v in kwargs.items() if k in sig.parameters}
+        return cls(**valid)
+
+    return _build
+
+
+_ESTIMATOR_FACTORIES: dict[str, Callable[..., Any]] = {}
+
+
+def _ensure_default_factories() -> None:
+    if _ESTIMATOR_FACTORIES:
+        return
+    from sklearn.ensemble import (
+        HistGradientBoostingClassifier,
+        HistGradientBoostingRegressor,
+        RandomForestClassifier,
+        RandomForestRegressor,
+    )
+    from sklearn.linear_model import LogisticRegression, Ridge
+    from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+
+    for cls in (
+        LogisticRegression,
+        Ridge,
+        RandomForestClassifier,
+        RandomForestRegressor,
+        HistGradientBoostingClassifier,
+        HistGradientBoostingRegressor,
+        DecisionTreeClassifier,
+        DecisionTreeRegressor,
+    ):
+        _ESTIMATOR_FACTORIES[cls.__name__] = _builtin_sklearn_factory(cls)
+
+
+def register_estimator_factory(factory_id: str, factory: Callable[..., Any]) -> None:
+    """Register a named factory callable for safe, deterministic estimator reconstruction during replay."""
+    _ensure_default_factories()
+    _ESTIMATOR_FACTORIES[str(factory_id)] = factory
+
+
+def reconstruct_estimator(factory_id: str | None, hyperparameters: dict[str, Any] | None = None) -> Any | None:
+    """Safely reconstruct an estimator from a registered factory ID and typed hyperparameters (no pickle)."""
+    if not factory_id:
+        return None
+    _ensure_default_factories()
+    fn = _ESTIMATOR_FACTORIES.get(str(factory_id))
+    if fn is None:
+        return None
+    return fn(**(hyperparameters or {}))
+
+
+def serialize_typed_params(obj: Any, *, deep: bool = False) -> dict[str, Any]:
+    """Extract JSON-safe typed hyperparameters without stringifying primitive ints/floats/bools."""
+    if obj is None or not hasattr(obj, "get_params"):
+        return {}
+    try:
+        raw = obj.get_params(deep=deep)
+    except (TypeError, ValueError, RuntimeError, AttributeError):
+        return {}
+    out: dict[str, Any] = {}
+    for k, v in raw.items():
+        if isinstance(v, (bool, int, float, str, type(None))):
+            out[str(k)] = v
+        elif isinstance(v, (list, tuple)) and all(isinstance(x, (bool, int, float, str, type(None))) for x in v):
+            out[str(k)] = list(v)
+        elif isinstance(v, dict) and all(isinstance(dk, str) and isinstance(dv, (bool, int, float, str, type(None))) for dk, dv in v.items()):
+            out[str(k)] = dict(v)
+        elif hasattr(v, "get_params"):
+            out[str(k)] = f"{type(v).__module__}.{type(v).__qualname__}"
+        else:
+            out[str(k)] = repr(v)
+    return out
+
+
 class ExperimentRecord(BaseModel):
     """Append-only immutable experiment record with full provenance manifest separating Models from Verified Patterns."""
 
@@ -180,7 +258,9 @@ class ExperimentRecord(BaseModel):
     metric_name: str = "auto"
     seed: int = 42
     estimator_name: str | None = None
+    estimator_factory_id: str | None = None
     hyperparameters: dict[str, Any] = Field(default_factory=dict)
+    nested_pipeline_params: dict[str, Any] = Field(default_factory=dict)
     preprocessing_configuration: dict[str, Any] = Field(default_factory=dict)
     split_manifest: dict[str, Any] = Field(default_factory=dict)
     fold_metrics: list[dict[str, Any]] = Field(default_factory=list)
@@ -196,7 +276,9 @@ class ExperimentRecord(BaseModel):
     code_sha256: str = Field(default_factory=compute_code_fingerprint)
     discovered_pattern_ids: list[str] = Field(default_factory=list)
     verified_pattern_ids: list[str] = Field(default_factory=list)
-    model_artifact_ref: str | None = None  # Kept strictly separate from Verified Pattern IDs
+    model_artifact_uri: str | None = None
+    model_artifact_sha256: str | None = None
+    model_artifact_ref: str | None = None  # Kept strictly separate from Verified Pattern IDs and estimator names
     leakage_status: Literal["NOT_EVALUATED", "NO_KNOWN_ISSUES", "ISSUES_FOUND", "INSUFFICIENT_EVIDENCE"] = "NOT_EVALUATED"
     leakage_passed: bool | None = None
     transfer_verdict: str | None = None
@@ -496,7 +578,11 @@ class ExperimentRegistry:
                 "discovered_pattern_ids": rec.discovered_pattern_ids,
                 "verified_pattern_ids": rec.verified_pattern_ids,
             },
+            "model_artifact_uri": rec.model_artifact_uri,
+            "model_artifact_sha256": rec.model_artifact_sha256,
             "model_artifact_ref": rec.model_artifact_ref,
+            "estimator_name": rec.estimator_name,
+            "estimator_factory_id": rec.estimator_factory_id,
             "evidence_status": rec.evidence_status,
             "stale_reasons": rec.stale_reasons,
             "environment": {
@@ -533,7 +619,38 @@ class ExperimentRegistry:
 
         cfg = dict(rec.config_payload)
         seed = seed_override if seed_override is not None else int(cfg.get("seed", rec.seed))
-        eff_est = estimator if estimator is not None else cfg.get("estimator")
+        orig_est_ref = cfg.get("estimator")
+        incomplete_reasons: list[str] = []
+        _builtin_specs = ("xgb", "xgboost", "lgb", "lgbm", "lightgbm", "rf", "random_forest", "torch", "pytorch")
+        is_builtin_spec = isinstance(orig_est_ref, str) and orig_est_ref.lower().strip() in _builtin_specs
+        reconstructed_est = None
+        if estimator is None:
+            reconstructed_est = reconstruct_estimator(
+                rec.estimator_factory_id or (str(orig_est_ref) if orig_est_ref else None),
+                rec.hyperparameters,
+            )
+        eff_est = estimator if estimator is not None else (reconstructed_est if reconstructed_est is not None else (orig_est_ref if is_builtin_spec else None))
+
+        if rec.model_artifact_uri is not None and estimator is None:
+            incomplete_reasons.append(
+                f"Saved model artifact '{rec.model_artifact_uri}' requires caller-loaded artifact or artifact loader for exact reproduction."
+            )
+        if orig_est_ref is not None and eff_est is None:
+            incomplete_reasons.append(
+                f"Original estimator '{orig_est_ref}' could not be reconstructed (no registered estimator factory)."
+            )
+
+        if not exact_data_ok or incomplete_reasons:
+            replay_status = "INCOMPLETE"
+            exact_model_reproduced = False
+        elif estimator is not None or reconstructed_est is not None or is_builtin_spec:
+            replay_status = "EXACT_MODEL_REPLAY"
+            exact_model_reproduced = True
+        else:
+            replay_status = "CONFIG_ONLY_RERUN"
+            exact_model_reproduced = False
+            incomplete_reasons.append("No saved model artifact or registered estimator factory; executed configuration-only rerun.")
+
         report = analyze(
             data,
             target=cfg.get("target") or rec.target_column,
@@ -572,14 +689,22 @@ class ExperimentRegistry:
             self._record_event(
                 rec.experiment_id,
                 "replayed",
-                {"replay_experiment_id": report.experiment_id, "exact_data_match": exact_data_ok},
+                {
+                    "replay_experiment_id": report.experiment_id,
+                    "replay_status": replay_status,
+                    "exact_data_match": exact_data_ok,
+                    "exact_model_reproduced": exact_model_reproduced,
+                },
             )
         return {
-            "mode": "exact_replay",
+            "mode": "exact_replay" if exact_model_reproduced else "incomplete_or_config_replay",
+            "replay_status": replay_status,
             "parent_experiment_id": rec.experiment_id,
             "replay_experiment_id": report.experiment_id,
             "exact_data_match": exact_data_ok,
-            "exact_metric_match": all(abs(v) < 1e-8 for v in metric_deltas.values()),
+            "exact_model_reproduced": exact_model_reproduced,
+            "incomplete_reasons": incomplete_reasons,
+            "exact_metric_match": bool(replay_status != "INCOMPLETE" and all(abs(v) < 1e-8 for v in metric_deltas.values())),
             "metric_deltas": metric_deltas,
             "report": report,
         }
