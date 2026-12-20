@@ -45,6 +45,35 @@ print(unlock_plan(report).to_text())  # which input unlocks which not-evaluated 
 
 `split=` slices the data, target, groups, timestamps and label end times into train and evaluation parts, so the overlap and adversarial checks run on your actual split. It cannot be combined with `test_data=`. `unlock_plan` groups the `not_evaluated` checks by the input that would unlock them.
 
+## Rule evidence bar and hypothesis registry
+
+```python
+import veripattern as vp
+
+bar = vp.EvidenceBar(min_trades=60, min_days=20, alpha=0.05)
+result = vp.evaluate_rule(lambda d: (d["minute"] < 660).to_numpy(), frame, pnl, day=days, cost=52, bar=bar)
+result.promoted, result.failed
+```
+
+A rule (any function returning a boolean mask) is promoted only if it passes: enough trades, enough distinct days,
+positive net expectancy after cost, a day-clustered bootstrap lower bound above zero, a permutation test against random
+same-size entries, and Benjamini-Hochberg false-discovery control across every rule tried
+(`evaluate_rule_family`).
+
+`HypothesisRegistry(path)` freezes hypotheses before results are seen. It is an append-only, hash-chained JSONL log:
+`register(name, rule, ...)` stores the rule's source fingerprint, and `evaluate(rules, ...)` refuses unregistered rules,
+rules edited after registration, omitted hypotheses (so failures cannot be dropped), and a tampered chain. FDR is
+applied over the whole registered family. It is tamper-evident, not a signature, and a user with write access can still
+rewrite the entire file.
+
+## Counterexample search for a plain rule
+
+`rule_counterexamples(rule, frame, pnl, day=days, cost=...)` slices by early/late half, weekday, categorical levels and
+numeric quartiles and reports slices where net expectancy is not positive although the overall is.
+`falsify_rule(rule, frame, outcome)` runs the same rule through `FalsificationEngine` (numeric columns only);
+`rule_to_pattern` builds the `PatternDefinition` and detector if you need them directly.
+
 ## Not built yet
 
-Rule-level evidence bar with false-discovery control and a frozen hypothesis registry, boolean-rule counterexample search, one-call evidence-bundle export for arbitrary reports, per-feature and rolling drift with outcome-rate drift, and per-index transfer expectancy.
+One-call evidence-bundle export for arbitrary reports, per-feature and rolling drift with outcome-rate drift, and
+per-index transfer expectancy.
