@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.11.0] - 2026-12-21
 
 - Check dataset readiness against an approved snapshot, including schema changes and increasing missingness.
 - Compare two models on the same holdout using accuracy or MAE, overall and by segment, with report-only and CI blocking modes.

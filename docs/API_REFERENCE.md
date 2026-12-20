@@ -1,4 +1,4 @@
-# API Reference (`VeriPattern v0.10.0`)
+# API Reference (`VeriPattern v0.11.0`)
 
 ## 1. Fast Leakage & Pipeline Audit API (Primary Entry Point)
 
