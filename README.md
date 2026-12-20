@@ -20,6 +20,8 @@
 
 ---
 
+**Honest by design:** missing evidence is reported as `NOT_EVALUATED`, distribution shift is kept separate from contamination leakage, and known detection misses are published beside the benchmarks. Each claim is tied to a test in [Trust and evidence](docs/TRUST_AND_EVIDENCE.md#honest-by-design).
+
 ## Orchestration flow
 
 ```text

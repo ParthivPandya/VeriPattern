@@ -22,6 +22,15 @@
 
 ---
 
+## Honest by design
+
+| Claim | How it is enforced | Test |
+|---|---|---|
+| Missing evidence is reported as `NOT_EVALUATED`, never as a pass | Checks without their inputs return `not_evaluated`; a clean audit is `INSUFFICIENT_EVIDENCE`, not a certificate; evidence cards mark unrun checks `not_evaluated` | `tests/test_audit_v08.py`, `tests/test_trainguard.py::test_universal_train_api_regression_and_not_evaluated_honesty`, `tests/test_automodel.py` |
+| Distribution shift is reported separately from contamination leakage | Adversarial validation labels covariate shift `finding_class="distribution_shift"` (a warning); it is not counted as train-into-test leakage | `tests/test_audit_v08.py` (covariate shift +3.5 sigma case), challenge suite |
+| Known detection misses are published beside the benchmarks | The 20 misses (XOR and nonlinear leakage) are listed in [Benchmarks](BENCHMARKS.md); the 130 TP / 20 FN / 0 FP / 60 TN baseline comes from the full challenge run; CI exercises only a smaller suite and does not pin those counts | `tests/test_v09_audit_hardening.py` |
+
+Limits: these are synthetic benchmarks run by the maintainers, not independent evidence. A text or image overlap PASS does not prove the absence of contamination.
 ## 2. Explicit Anti-Hype Guarantees
 
 1. **VeriPattern does NOT guarantee higher model accuracy.** Its primary value is catching target proxies, target encoding, entity overlap, pre-fitted pipelines, holdout reuse, and negative transfer early.
