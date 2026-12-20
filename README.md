@@ -3,7 +3,7 @@
 # VeriPattern
 
 **The verification-first orchestration layer for machine learning: give it data, get the most defensible model the evidence supports**
-
+Image file: veripattern_linkedin_1797792759323.jpg
 [![PyPI version](https://img.shields.io/pypi/v/veripattern.svg)](https://pypi.org/project/veripattern/)
 [![Docs](https://img.shields.io/badge/docs-mkdocs_pages-teal.svg)](https://parthivpandya.github.io/VeriPattern/)
 [![CI](https://github.com/ParthivPandya/VeriPattern/actions/workflows/ci.yml/badge.svg)](https://github.com/ParthivPandya/VeriPattern/actions/workflows/ci.yml)
@@ -23,6 +23,10 @@
 **Honest by design:** missing evidence is reported as `NOT_EVALUATED`, distribution shift is kept separate from contamination leakage, and known detection misses are published beside the benchmarks. Each claim is tied to a test in [Trust and evidence](docs/TRUST_AND_EVIDENCE.md#honest-by-design).
 
 ## Orchestration flow
+
+<p align="center">
+  <img src="docs/assets/veripattern-overview.jpg" alt="VeriPattern flow: Data, Profile, Split Strategy, Candidates, Leakage Audit, Holdout Verdict, Model Package" width="900">
+</p>
 
 ```text
 data -> profile -> task + split strategy -> pipeline + candidates -> leakage audit
