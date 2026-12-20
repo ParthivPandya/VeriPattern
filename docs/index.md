@@ -1,8 +1,8 @@
 # VeriPattern *(formerly UPI)*
 
-**Local-first ML validation, model release decisions, and reusable patterns**
+**The verification-first orchestration layer for machine learning**
 
-VeriPattern helps teams decide whether a dataset is ready, whether an evaluation
+VeriPattern orchestrates the path from raw data to a defensible model: it profiles data, picks a leakage-aware validation strategy, compares candidates against a baseline, audits the winner, and packages the result with its evidence (see [Orchestration](ORCHESTRATION.md) and [AutoML](AUTOML.md)). It also helps teams decide whether a dataset is ready, whether an evaluation
 is valid, whether a model should replace the current one, and whether a pattern
 works on new data. It runs locally and complements your training stack.
 Start with [release checks](CI_QUALITY_GATES.md#validate-a-data-or-model-release)

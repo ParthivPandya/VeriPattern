@@ -2,7 +2,7 @@
 
 # VeriPattern *(formerly UPI)*
 
-**Local-first ML validation, model release decisions, and reusable patterns for tabular and time-series workflows**
+**The verification-first orchestration layer for machine learning: give it data, get the most defensible model the evidence supports**
 
 [![PyPI version](https://img.shields.io/pypi/v/veripattern.svg)](https://pypi.org/project/veripattern/)
 [![Docs](https://img.shields.io/badge/docs-mkdocs_pages-teal.svg)](https://parthivpandya.github.io/VeriPattern/)
@@ -12,13 +12,22 @@
 [![Security: Bandit](https://img.shields.io/badge/security-bandit_0_issues-brightgreen.svg)](docs/SECURITY.md)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](pyproject.toml)
 
-*Check whether data is ready, whether a candidate model is better on the same holdout, and whether a discovered pattern helps on new data. Audit evaluation leakage along the way without replacing your training stack or uploading your data.*
+*Profile your data, build and compare candidate models with leakage-aware validation, and ship a verified model package. VeriPattern asks you only what the data cannot answer, and refuses to hand over a model it cannot defend. Under the hood: check whether data is ready, whether a candidate model is better on the same holdout, and whether a discovered pattern helps on new data. Audit evaluation leakage along the way without replacing your training stack or uploading your data.*
 
 [Quickstart (`veripattern.audit`)](#-quickstart) · [L1–L8 Leakage Taxonomy](#-l1l8-leakage-taxonomy) · [Pipeline & Permutation Audit](#2-audit-datasets--real-sklearn-pipelines-veripatternaudit) · [TrainGuard](#5-veripattern-trainguard-trainingsession--veripatterntrain) · [Reproducible Benchmarks](#-reproducible-benchmarks-veripattern-v090-seed42) · [CLI & Integrations](#-cli-pytest-sarif--framework-integrations) · [Docs](#-documentation-index)
 
 </div>
 
 ---
+
+## Orchestration flow
+
+```text
+data -> profile -> task + split strategy -> pipeline + candidates -> leakage audit
+     -> holdout verdict -> model package (model, API, card, evidence, repro)
+```
+
+Each stage is a verified step, not a guess. See [the orchestration architecture](docs/ORCHESTRATION.md) and [AutoML](docs/AUTOML.md). Today this covers tabular classification and regression; other tasks and modalities are on the [roadmap](docs/ROADMAP.md) and are not claimed.
 
 ## ⚡ Why VeriPattern?
 

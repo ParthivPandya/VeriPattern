@@ -28,3 +28,7 @@
 - **v1.0 Target — Stable Ecosystem (Technical readiness implemented; external human milestones open):**
   - Stable exported JSON Schemas (`schemas/`), `migrate_evidence_envelope()` + `check_schema_compatibility()`, `docs/COMPATIBILITY_POLICY.md`, `docs/EXTERNAL_REVIEW_PACKAGE.md`, and maintainer onboarding ladder (`docs/MAINTAINERS.md`).
   - *Externally gated before tagging `1.0.0`:* independent external scientific & security reviewer sign-off, onboarding additional active maintainers, external challenge/replication submissions, and PyPI Trusted Publishing.
+
+## Orchestration direction
+
+Planned, not shipped: clustering and anomaly detection, forecasting-specific models, text and image inputs, Excel/database ingestion, calibration, robustness and uncertainty checks, combined group-and-time splits, and an authenticated prediction API.

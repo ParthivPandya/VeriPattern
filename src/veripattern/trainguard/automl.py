@@ -16,7 +16,7 @@ from sklearn.ensemble import (
 )
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import accuracy_score, r2_score
-from sklearn.model_selection import KFold, StratifiedKFold
+from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 
 from veripattern.adapters.integrations import VeriPatternTabularPreprocessor
@@ -108,6 +108,8 @@ def auto_train(
     include_optional_gbdt: bool = True,
     evidence_dir: str | None = None,
     seed: int = 42,
+    groups: Any | None = None,
+    time: Any | None = None,
 ) -> AutoMLReport:
     """
     Leakage-safe automated model selection & optional Optuna tuning across Scikit-learn/GBDT families.
@@ -126,15 +128,24 @@ def auto_train(
     is_clf = "classification" in eff_task
     metric_name = "accuracy" if is_clf else "r2"
 
-    cv = (
-        StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-        if is_clf
-        else KFold(n_splits=n_splits, shuffle=True, random_state=seed)
-    )
+    if groups is not None and time is not None:
+        raise ValueError("Pass either groups or 	ime, not both.")
+    group_arr = np.asarray(groups) if groups is not None else None
+    if time is not None:
+        order = np.argsort(np.asarray(time), kind="stable")
+        if not np.array_equal(order, np.arange(len(order))):
+            raise ValueError("	ime must be sorted ascending so TimeSeriesSplit does not look ahead.")
+        cv: Any = TimeSeriesSplit(n_splits=n_splits)
+    elif group_arr is not None:
+        cv = GroupKFold(n_splits=n_splits)
+    elif is_clf:
+        cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    else:
+        cv = KFold(n_splits=n_splits, shuffle=True, random_state=seed)
 
     def _cv_eval(est: Any) -> tuple[list[float], float, float]:
         fold_scores: list[float] = []
-        for tr_idx, va_idx in cv.split(X_raw, y_arr):
+        for tr_idx, va_idx in cv.split(X_raw, y_arr, group_arr):
             X_tr = X_raw.iloc[tr_idx] if isinstance(X_raw, pd.DataFrame) else X_raw[tr_idx]
             X_va = X_raw.iloc[va_idx] if isinstance(X_raw, pd.DataFrame) else X_raw[va_idx]
             pipe = Pipeline([

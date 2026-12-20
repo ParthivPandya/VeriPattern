@@ -38,4 +38,4 @@ Statuses: `READY`, `NEEDS_INPUT`, `NO_DEFENSIBLE_MODEL`, `BLOCKED`. The command 
 - Robustness, subgroup fairness, and drift behaviour are marked `not_evaluated` in the evidence card. The model card's intended use is left for you to fill in.
 - `model.joblib` is a pickle. Load it only when its hash matches `checksums.sha256`, in a matching environment. `serve.py` has no authentication.
 - The search space is small by design; this is not a replacement for a long AutoML search on large data. Models are fit on the development split and evaluated on the holdout; the shipped model is not refit on the holdout.
-- The older `veripattern.trainguard.auto_train` uses shuffled K-fold regardless of structure; prefer `automl` when rows share entities or time.
+- `veripattern.trainguard.auto_train` now accepts `groups=` or `time=` (grouped or time-ordered folds); without them it still uses shuffled K-fold. `automl` remains the full pipeline.

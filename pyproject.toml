@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "veripattern"
 version = "0.10.0"
-description = "VeriPattern (formerly UPI) - Local-first leakage auditing and reproducible evaluation for tabular and time-series ML."
+description = "VeriPattern (formerly UPI) - Verification-first ML orchestration: data profiling, leakage-aware AutoML, release checks and evidence packages."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]

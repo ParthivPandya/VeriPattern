@@ -98,3 +98,19 @@ def test_cli(tmp_path):
     ok = runner.invoke(app, ["automl", str(path), "--target", "target", "--out", str(tmp_path / "pkg"), "--no-tune"])
     assert ok.exit_code == 0 and (tmp_path / "pkg" / "model.joblib").exists()
     assert runner.invoke(app, ["automl", str(path), "--target", "typo", "--out", str(tmp_path / "x")]).exit_code == 2
+
+
+def test_auto_train_honours_groups_and_rejects_unsorted_time():
+    import numpy as np
+    import pytest
+
+    from veripattern.trainguard.automl import auto_train
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(120, 3))
+    y = ((X[:, 0] + rng.normal(scale=2.0, size=120)) > 0).astype(int)
+    g = np.repeat(np.arange(30), 4)
+    rep = auto_train(X, y, groups=g, include_optional_gbdt=False, n_splits=3)
+    assert rep.candidates
+    with pytest.raises(ValueError):
+        auto_train(X, y, time=rng.permutation(120), include_optional_gbdt=False)
