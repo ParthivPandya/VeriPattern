@@ -1,8 +1,13 @@
 # VeriPattern *(formerly UPI)*
 
-**Leakage Auditing, Pipeline Permutation Verification & Machine-Discovered Knowledge Validation for Tabular & Time-Series ML**
+**Local-first ML validation, model release decisions, and reusable patterns**
 
-VeriPattern checks tabular and temporal ML data and pipelines for documented leakage risks. It shows missing evidence explicitly, supports CI reports, and runs without an LLM, GPU, or cloud service. Start with [the first-run CI example](CI_QUALITY_GATES.md); see [the benchmarks](BENCHMARKS.md) for measured runtimes and misses.
+VeriPattern helps teams decide whether a dataset is ready, whether an evaluation
+is valid, whether a model should replace the current one, and whether a pattern
+works on new data. It runs locally and complements your training stack.
+Start with [release checks](CI_QUALITY_GATES.md#validate-a-data-or-model-release)
+or [pattern transfer](API_REFERENCE.md#evaluate-pattern-reuse-from-the-cli).
+See [the benchmarks](BENCHMARKS.md) for measured results and known misses.
 
 ---
 

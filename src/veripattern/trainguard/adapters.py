@@ -517,7 +517,18 @@ class VeriPatternHFTrainCallback:
         )
 
     def on_evaluate(self, args: Any = None, state: Any = None, control: Any = None, metrics: dict[str, Any] | None = None, **kwargs: Any) -> None:
+        self.leakage_cb.on_evaluate(args, state, control, **kwargs)
         self.on_log(args=args, state=state, control=control, logs=metrics, **kwargs)
+
+    def audit_trainer(self, trainer: Any) -> Any:
+        """Audit the Trainer's train/eval datasets before calling `trainer.train()`."""
+        return self.leakage_cb.audit_trainer(trainer)
+
+    def __getattr__(self, name: str) -> Any:
+        # Trainer dispatches every lifecycle event (on_init_end, on_step_end, ...) to each callback.
+        if name.startswith("on_"):
+            return lambda *args, **kwargs: None
+        raise AttributeError(name)
 
     def on_train_end(self, args: Any = None, state: Any = None, control: Any = None, **kwargs: Any) -> None:
         del args, state, control, kwargs

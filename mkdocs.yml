@@ -50,6 +50,7 @@ nav:
       - Migration Guide (UPI -> VeriPattern): MIGRATION_GUIDE.md
       - Case Studies: CASE_STUDIES.md
       - Feature Support Matrix: FEATURE_SUPPORT_MATRIX.md
+      - Generated Capabilities: GENERATED_CAPABILITIES.md
   - Architecture & Core Specs:
       - Architecture Overview: ARCHITECTURE.md
       - Vision: VISION.md

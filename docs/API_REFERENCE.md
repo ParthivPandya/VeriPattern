@@ -12,6 +12,39 @@ feature names to their actual arrival columns. `label_end_column` names when
 each label becomes known. Findings report affected folds and counts; a late
 feature includes its evaluated-row denominator and a suggested fix.
 See [CI quality gates](CI_QUALITY_GATES.md) for the corresponding CLI options.
+
+### Compare candidate data and model releases
+
+The checkout's `veripattern.release_checks` module exposes
+`compare_dataset_snapshots(baseline, current, max_missing_increase=0.05)` and
+`compare_holdout_predictions(holdout, target=..., baseline=..., candidate=...,
+metric=..., segment_by=...)`. Both return typed reports that export with
+`model_dump_json()`. Model comparisons require both predictions and the
+observed label on every row. `improvement` is positive when the candidate
+performs better, including for MAE where lower scores are better.
+See [release checks](CI_QUALITY_GATES.md#validate-a-data-or-model-release)
+for policy and CLI examples.
+
+### Evaluate pattern reuse from the CLI
+
+Discover candidate patterns on the source dataset and use a separate labeled
+dataset to test whether a registered pattern helps. The new transfer command
+does not promote or modify a pattern's verification status.
+
+```bash
+veripattern discover source.csv --db patterns.db
+veripattern pattern-transfer PATTERN_ID target.csv --db patterns.db --target label --task classification --out transfer.json
+```
+
+Replace `PATTERN_ID` with one emitted by discovery. Supply `--groups`
+for repeated entities or `--timestamp` for chronological evaluation; the
+CLI does not combine them. Use `PatternEngine.evaluate_transfer(...)` for
+custom split and purge settings. The report compares baseline and
+pattern-assisted scores and reports effect size and uncertainty. A transfer
+verdict is evidence for that target dataset, not automatic promotion or
+independent validation. An inconclusive or negative result is still a valid
+report. For cross-project pack exchange, see the
+[publisher/consumer demo](https://github.com/ParthivPandya/VeriPattern/tree/main/examples/cross_project_workflow).
 ```python
 import veripattern
 

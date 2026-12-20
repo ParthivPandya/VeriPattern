@@ -2,6 +2,56 @@
 
 VeriPattern ships ready-to-use quality gate configurations across all three major CI/CD platforms.
 
+## Validate a data or model release
+
+These commands are available from the current source checkout. Install with
+`python -m pip install -e ".[cli,parquet]"`.
+
+```bash
+veripattern dataset-readiness approved.parquet candidate.parquet --max-missing-increase 0.05 --out readiness.json
+veripattern model-compare holdout.csv --target actual --baseline current_prediction --candidate new_prediction --metric accuracy --segment-by region --min-rows 30 --max-regression 0.02 --out comparison.json
+```
+
+- **Dataset readiness** compares parsed dtypes and observed null rates against a
+  reviewed snapshot. It blocks removed columns, changed dtypes, and null-rate
+  increases larger than the threshold. Additional columns are informational.
+  Use Parquet if CSV type inference would make your comparison unstable.
+- **Model comparison** reads actual values and both models' predictions from
+  each holdout row. Join predictions by a stable row ID beforehand; the command
+  cannot verify their provenance. Use `accuracy` for class predictions or `mae`
+  for regression and forecasting. The maximum regression is an absolute
+  difference in metric units (0.02 accuracy is two percentage points).
+  Every requested segment is checked even when the overall model improves.
+  Small segments are reported as insufficient evidence, not silently dropped.
+  Reports include segment names; use reviewable categories rather than
+  personal identifiers when archiving reports.
+  These are observed point estimates, not statistical significance or proof
+  that performance will generalize.
+- Both commands write a JSON verdict and exit `1` for `BLOCK` or
+  `INSUFFICIENT_EVIDENCE`. Add `--report-only` to collect the verdict without
+  blocking CI. Invalid inputs still exit nonzero. These are separate from the
+  leakage action below; run them as CLI steps when you need them.
+
+## Audit LLM fine-tuning data, share evidence, and comment on pull requests
+
+Also source-checkout commands. Reports hold row positions and scores, never your text.
+
+```bash
+veripattern text-overlap train.parquet eval.parquet --column prompt --threshold 0.8 --out overlap.json
+veripattern text-overlap train.parquet benchmark.parquet --column question   # benchmark contamination
+veripattern image-overlap train_images/ eval_images/ --max-hamming 4          # needs Pillow
+veripattern llm-config-check approved_run.json candidate_run.json             # base model, tokenizer, chat template, LoRA
+veripattern evidence-card --name churn --version 3 --artifact model.joblib --dvc-lock dvc.lock \
+  --mlflow-run mlruns/0/<run_id> --items leakage_items.json --out card.json --html card.html
+veripattern audit-diff main_report.json pr_report.json --markdown comment.md
+gh pr comment "$PR_NUMBER" --body-file comment.md
+```
+
+- `text-overlap` finds lexical n-gram overlap (Jaccard). It does not find paraphrases or translations, and a pass is not proof of no contamination.
+- `image-overlap` uses a 64-bit perceptual hash: it finds resized or recompressed copies, not crops or rotations.
+- `llm-config-check` blocks changed provenance fields and reports absent ones as insufficient evidence.
+- `evidence-card` lists ten standard sections; any section without evidence is shown as `missing`, never omitted. `verified` means recorded and passed its own check, not independently reviewed. Evidently reports are not ingested yet.
+
 ## 1. GitHub Actions
 
 Start report-only and archive the decision on every run. On GitHub, replace
@@ -92,11 +142,12 @@ the report; rejected suppressions leave the original finding in effect.
 
 ## Three-team report-only pilot
 
-Recruit one team with grouped tabular data, one with forecasting data, and one
-with an existing tabular CI gate. Ask each consenting team to run report-only
-on one pipeline they already maintain for two weeks. Have them review findings
-with the pipeline owner before making changes. No one needs to send their
-dataset, feature names, model files, reports, or logs to participate.
+A pilot is a two-week trial with three volunteer ML teams outside VeriPattern.
+Each team tries a report-only check on one pipeline they already maintain.
+They keep their data and reports in their own environment. The goal is to
+learn what helped them make a decision, not to collect their datasets or ask
+them to replace their existing tools. Have the pipeline owner review findings
+before changing CI or training.
 
 | Feedback field | What to record |
 |---|---|
@@ -108,4 +159,4 @@ dataset, feature names, model files, reports, or logs to participate.
 
 Ask for feedback after the first run and again on day 14. Prioritize recurring
 setup blockers or false alarms over feature requests from a single team.
-**Status: recruiting; no teams or results confirmed.**
+**Status: not started. No outreach, enrolled teams, or results yet.**

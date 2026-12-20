@@ -694,11 +694,69 @@ def gate(
         raise typer.Exit(code=1)
 
 
+def _write_release_check(text: str, output: Path | None, *, blocked: bool) -> None:
+    if output is not None:
+        output.write_text(text + "\n", encoding="utf-8")
+    typer.echo(text)
+    if blocked:
+        raise typer.Exit(1)
+
+
+@app.command("dataset-readiness")
+def dataset_readiness(
+    baseline: Path = typer.Argument(..., help="Approved CSV, JSON or Parquet snapshot"),
+    current: Path = typer.Argument(..., help="Candidate snapshot"),
+    max_missing_increase: float = typer.Option(0.05, help="Allowed increase in null fraction (0 to 1)"),
+    output: Path | None = typer.Option(None, "--out", help="Write the JSON report"),
+    report_only: bool = typer.Option(False, "--report-only", help="Do not block on the verdict"),
+) -> None:
+    """Check a new dataset snapshot for schema and missingness regressions."""
+    from veripattern.analyze import _load_input_table, _to_frame
+    from veripattern.release_checks import compare_dataset_snapshots
+
+    try:
+        report = compare_dataset_snapshots(_to_frame(_load_input_table(baseline)), _to_frame(_load_input_table(current)),
+                                           max_missing_increase=max_missing_increase)
+    except (OSError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _write_release_check(report.model_dump_json(indent=2), output, blocked=report.verdict != "PASS" and not report_only)
+
+
+@app.command("model-compare")
+def model_compare(
+    source: Path = typer.Argument(..., help="One labeled holdout table with both predictions on each row"),
+    target: str = typer.Option(..., help="Actual label column"),
+    baseline: str = typer.Option(..., help="Current model prediction column"),
+    candidate: str = typer.Option(..., help="Candidate model prediction column"),
+    metric: str = typer.Option(..., help="accuracy for class labels or mae for numeric predictions"),
+    segment_by: str | None = typer.Option(None, help="Evaluate each value of this segment column"),
+    min_rows: int = typer.Option(20, min=1, help="Minimum rows overall and in each evaluated segment"),
+    max_regression: float = typer.Option(0.0, min=0.0, help="Allowed drop in accuracy or increase in MAE"),
+    output: Path | None = typer.Option(None, "--out", help="Write the JSON report"),
+    report_only: bool = typer.Option(False, "--report-only", help="Do not block on the verdict"),
+) -> None:
+    """Compare candidate and baseline predictions on the same holdout."""
+    from veripattern.analyze import _load_input_table, _to_frame
+    from veripattern.release_checks import compare_holdout_predictions
+
+    if metric not in ("accuracy", "mae"):
+        raise typer.BadParameter("Choose accuracy or mae.", param_hint="--metric")
+    try:
+        report = compare_holdout_predictions(
+            _to_frame(_load_input_table(source)), target=target, baseline=baseline, candidate=candidate,
+            metric=metric, segment_by=segment_by, min_rows=min_rows, max_regression=max_regression,
+        )
+    except (OSError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _write_release_check(report.model_dump_json(indent=2), output, blocked=report.verdict != "PASS" and not report_only)
+
+
 @app.command("audit-diff")
 def audit_diff(
     before: Path = typer.Argument(..., help="Prior JSON audit or gate report"),
     after: Path = typer.Argument(..., help="Updated JSON audit or gate report"),
     output: Path | None = typer.Option(None, "--out", help="Write the machine-readable comparison"),
+    markdown: Path | None = typer.Option(None, "--markdown", help="Write a pull-request comment body"),
 ) -> None:
     """Compare two reports and distinguish fixed, missing, and changed evidence."""
     from veripattern.audit.comparison import compare_findings
@@ -717,7 +775,160 @@ def audit_diff(
     text = json.dumps([change.model_dump(mode="json") for change in changes], indent=2)
     if output is not None:
         output.write_text(text, encoding="utf-8")
+    if markdown is not None:
+        lines = ["## VeriPattern audit changes", "", "| Check | Change |", "| --- | --- |"]
+        lines += [f"| `{c.check_id}` | {c.change} |" for c in changes] or ["| (none) | no differences |"]
+        markdown.write_text("\n".join(lines) + "\n", encoding="utf-8")
     console.print_json(text)
+
+
+def _text_column(path: Path, column: str) -> list[str]:
+    from veripattern.analyze import _load_input_table, _to_frame
+
+    frame = _to_frame(_load_input_table(path))
+    if column not in frame.columns:
+        raise ValueError(f"Column {column!r} not found in {path.name}.")
+    return frame[column].tolist()
+
+
+@app.command("text-overlap")
+def text_overlap(
+    reference: Path = typer.Argument(..., help="Training or benchmark table (CSV, JSON or Parquet)"),
+    candidate: Path = typer.Argument(..., help="Evaluation table to check against the reference"),
+    column: str = typer.Option("text", help="Text column present in both tables"),
+    threshold: float = typer.Option(0.8, help="Jaccard similarity that counts as overlap (0 to 1)"),
+    ngram: int = typer.Option(5, min=1, help="Word n-gram size"),
+    output: Path | None = typer.Option(None, "--out", help="Write the JSON report (indices only, no text)"),
+    report_only: bool = typer.Option(False, "--report-only", help="Do not block on the verdict"),
+) -> None:
+    """Detect near-duplicate prompts or benchmark contamination between two text tables."""
+    from veripattern.text_audit import audit_text_overlap
+
+    try:
+        report = audit_text_overlap(_text_column(reference, column), _text_column(candidate, column),
+                                    threshold=threshold, ngram=ngram)
+    except (OSError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _write_release_check(report.model_dump_json(indent=2), output, blocked=report.verdict != "PASS" and not report_only)
+
+
+@app.command("image-overlap")
+def image_overlap(
+    reference: Path = typer.Argument(..., help="Directory of reference (training) images"),
+    candidate: Path = typer.Argument(..., help="Directory of candidate (evaluation) images"),
+    max_hamming: int = typer.Option(4, help="Maximum 64-bit hash distance treated as a near-duplicate"),
+    output: Path | None = typer.Option(None, "--out", help="Write the JSON report"),
+    report_only: bool = typer.Option(False, "--report-only", help="Do not block on the verdict"),
+) -> None:
+    """Detect resized or recompressed copies of training images in an evaluation set."""
+    from veripattern.text_audit import audit_image_overlap
+
+    def files(root: Path) -> list[Path]:
+        if not root.is_dir():
+            raise ValueError(f"{root} is not a directory.")
+        return sorted(p for p in root.rglob("*") if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".bmp", ".webp"})
+
+    try:
+        report = audit_image_overlap(files(reference), files(candidate), max_hamming=max_hamming)
+    except (OSError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _write_release_check(report.model_dump_json(indent=2), output, blocked=report.verdict != "PASS" and not report_only)
+
+
+@app.command("llm-config-check")
+def llm_config_check(
+    baseline: Path = typer.Argument(..., help="JSON of the approved fine-tuning provenance"),
+    current: Path = typer.Argument(..., help="JSON of the candidate run"),
+    output: Path | None = typer.Option(None, "--out", help="Write the JSON report"),
+    report_only: bool = typer.Option(False, "--report-only", help="Do not block on the verdict"),
+) -> None:
+    """Block silent changes to base model, tokenizer, chat template or LoRA settings."""
+    from veripattern.text_audit import compare_training_configs
+
+    try:
+        docs = [json.loads(p.read_text(encoding="utf-8")) for p in (baseline, current)]
+        if not all(isinstance(d, dict) for d in docs):
+            raise ValueError("Both files must contain a JSON object.")
+        report = compare_training_configs(docs[0], docs[1])
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _write_release_check(report.model_dump_json(indent=2), output, blocked=report.verdict != "PASS" and not report_only)
+
+
+@app.command("evidence-card")
+def evidence_card(
+    name: str = typer.Option(..., help="Model name"),
+    version: str = typer.Option(..., help="Model version"),
+    items: list[Path] = typer.Option([], "--items", help="JSON list of evidence items (repeatable)"),
+    dvc_lock: Path | None = typer.Option(None, help="dvc.lock to record dataset fingerprints"),
+    mlflow_run: Path | None = typer.Option(None, help="MLflow file-store run directory"),
+    artifact: Path | None = typer.Option(None, help="Model file to hash"),
+    output: Path | None = typer.Option(None, "--out", help="Write the JSON card"),
+    html_out: Path | None = typer.Option(None, "--html", help="Write an HTML card"),
+) -> None:
+    """Build a portable evidence card that separates verified, failed, missing and not-evaluated evidence."""
+    from veripattern.evidence_card import (
+        build_evidence_card,
+        items_from_dvc_lock,
+        items_from_mlflow_run,
+        load_items,
+        render_card_html,
+    )
+
+    try:
+        collected = [i for path in items for i in load_items(path)]
+        if dvc_lock is not None:
+            collected += items_from_dvc_lock(dvc_lock)
+        if mlflow_run is not None:
+            collected += items_from_mlflow_run(mlflow_run)
+        card = build_evidence_card(name, version, collected, artifact=artifact)
+    except (OSError, TypeError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    if html_out is not None:
+        html_out.write_text(render_card_html(card), encoding="utf-8")
+    text = card.model_dump_json(indent=2)
+    if output is not None:
+        output.write_text(text + "\n", encoding="utf-8")
+    typer.echo(text)
+
+
+@app.command("pattern-transfer")
+def pattern_transfer(
+    pattern_id: str = typer.Argument(..., help="Pattern ID in the local registry"),
+    source: Path = typer.Argument(..., help="Separate labeled target dataset"),
+    target: str = typer.Option(..., help="Target label column"),
+    task: str = typer.Option(..., help="classification or regression"),
+    groups: str | None = typer.Option(None, help="Entity column for grouped evaluation"),
+    timestamp: str | None = typer.Option(None, help="Prediction timestamp for walk-forward evaluation"),
+    db: str = typer.Option("veripattern_registry.db", help="SQLite registry path"),
+    output: Path | None = typer.Option(None, "--out", help="Write the JSON transfer report"),
+) -> None:
+    """Measure whether a registered pattern helps on a separate labeled dataset."""
+    from veripattern.analyze import _load_input_table, _to_frame
+
+    if task not in ("classification", "regression"):
+        raise typer.BadParameter("Choose classification or regression.", param_hint="--task")
+    if groups is not None and timestamp is not None:
+        raise typer.BadParameter("This command supports grouped or temporal evaluation separately; use the Python API for combined designs.")
+    metadata = [col for col in (target, groups, timestamp) if col is not None]
+    if len(set(metadata)) != len(metadata):
+        raise typer.BadParameter("The target and split columns must be distinct.")
+    try:
+        frame = _to_frame(_load_input_table(source))
+        missing = [col for col in metadata if col not in frame or frame[col].isna().any()]
+        if missing:
+            raise ValueError(f"Missing columns or values: {', '.join(missing)}.")
+        report = _get_engine(db).evaluate_transfer(
+            pattern_id, frame.drop(columns=metadata), frame[target].to_numpy(),
+            task_type=task,
+            groups=frame[groups].to_numpy() if groups is not None else None,
+            timestamps=frame[timestamp] if timestamp is not None else None,
+            cv_strategy="group" if groups is not None else "walk_forward" if timestamp is not None else "auto",
+            require_timestamps=timestamp is not None,
+        )
+    except (OSError, KeyError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _write_release_check(report.model_dump_json(indent=2), output, blocked=False)
 
 
 @app.command("validate-suite")

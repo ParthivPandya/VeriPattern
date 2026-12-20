@@ -1,6 +1,6 @@
 # VeriPattern Public Trust & Evidence Center (`TRUST_AND_EVIDENCE.md`)
 
-> **Transparency Principle:** VeriPattern remains **Beta (`0.9.x`)** until external independent maintainers, third-party security reviewers, and external scientific reviewers verify claims outside this repository. Passing checks measure behavior on documented suites—never fabricated perfection. We separate maturity classifications explicitly: `Implemented`, `Unit/CI Tested`, `Benchmarked`, `Independently Reviewed`, and `Production Proven`.
+> **Transparency Principle:** VeriPattern remains **Beta (`0.10.x`)** until external independent maintainers, third-party security reviewers, and external scientific reviewers verify claims outside this repository. Passing checks measure behavior on documented suites—never fabricated perfection. We separate maturity classifications explicitly: `Implemented`, `Unit/CI Tested`, `Benchmarked`, `Independently Reviewed`, and `Production Proven`.
 
 ---
 

@@ -352,10 +352,41 @@ class HFTrainerLeakageCallback:
             raise RuntimeError(f"HFTrainerLeakageCallback blocked training: {rep.summary}")
         return rep
 
+    leakage_status = "NOT_EVALUATED"
+
+    @staticmethod
+    def _dataset_of(kwargs: dict[str, Any], dataset_key: str, loader_key: str) -> Any:
+        dataset = kwargs.get(dataset_key)
+        if dataset is None:
+            dataset = getattr(kwargs.get(loader_key), "dataset", None)
+        return dataset
+
+    def audit_trainer(self, trainer: Any) -> Any:
+        """Audit a Trainer's datasets before training; use when the Trainer does not expose eval data to callbacks."""
+        return self._audit_pair(getattr(trainer, "train_dataset", None), getattr(trainer, "eval_dataset", None))
+
+    def _audit_pair(self, train_dataset: Any, eval_dataset: Any) -> Any:
+        if train_dataset is None or eval_dataset is None:
+            return None
+        rep = self.audit_datasets(train_dataset, eval_dataset)
+        if rep is not None:
+            self.leakage_status = "FAILED" if rep.has_failures else "CHECKED"
+        return rep
+
     def on_train_begin(self, args: Any = None, state: Any = None, control: Any = None, **kwargs: Any) -> Any:
         del args, state, control
-        tr_ds = kwargs.get("train_dataset")
-        ev_ds = kwargs.get("eval_dataset")
-        if tr_ds is not None and ev_ds is not None:
-            return self.audit_datasets(tr_ds, ev_ds)
+        return self._audit_pair(self._dataset_of(kwargs, "train_dataset", "train_dataloader"),
+                                self._dataset_of(kwargs, "eval_dataset", "eval_dataloader"))
+
+    def on_evaluate(self, args: Any = None, state: Any = None, control: Any = None, **kwargs: Any) -> Any:
+        del args, state, control
+        if self.leakage_status == "NOT_EVALUATED":
+            return self._audit_pair(self._dataset_of(kwargs, "train_dataset", "train_dataloader"),
+                                    self._dataset_of(kwargs, "eval_dataset", "eval_dataloader"))
         return None
+
+    def __getattr__(self, name: str) -> Any:
+        # Trainer dispatches every lifecycle event (on_init_end, on_step_end, ...) to each callback.
+        if name.startswith("on_"):
+            return lambda *args, **kwargs: None
+        raise AttributeError(name)

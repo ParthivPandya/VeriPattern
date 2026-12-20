@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Check dataset readiness against an approved snapshot, including schema changes and increasing missingness.
+- Compare two models on the same holdout using accuracy or MAE, overall and by segment, with report-only and CI blocking modes.
+- Run registered pattern transfer experiments directly from the CLI and export the complete JSON report.
+- Add `text-overlap` (near-duplicate and benchmark-contamination detection), `image-overlap` (perceptual-hash copies), `llm-config-check` (base model, tokenizer, chat template and LoRA drift) and `evidence-card` (JSON/HTML card with verified, failed, missing and not-evaluated states; ingests `dvc.lock` and MLflow file-store runs).
+- Add `audit-diff --markdown` for pull-request comment bodies.
+- Generate `docs/GENERATED_CAPABILITIES.md` from the CLI and test tree; a test fails when it is stale.
+- Fix: `VeriPatternHFTrainCallback` crashed inside a real Hugging Face `Trainer` (missing `on_init_end`) and silently skipped leakage checks because the Trainer does not pass datasets to callbacks. It now handles every event, reads the dataloaders, reports `NOT_EVALUATED` until audited, and offers `audit_trainer(trainer)`.
+- Add real PyTorch and Hugging Face `Trainer` integration tests and a rare-event/scale benchmark script.
+
 ## [0.10.0] - 2026-12-19
 
 - Enforce training group and chronological validation boundaries, including label-window checks.

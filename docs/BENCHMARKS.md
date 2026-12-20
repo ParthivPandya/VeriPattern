@@ -17,7 +17,7 @@ synthetic proxies even when networking is enabled. For end-to-end evidence on
 new data, use the [independent replication runner](REPLICATION_PROGRAMME.md) and
 report false alarms, misses, and inconclusive results separately.
 
-## Observed Baseline Results (`veripattern v0.9.0`, `seed=42`, `Python 3.14.3`)
+## Observed Baseline Results (measured with `veripattern v0.9.0`; the 0.10.0 challenge baseline is unchanged at 130 TP / 20 FN / 0 FP / 60 TN, `seed=42`, `Python 3.14.3`)
 
 0. **210-Scenario Public Leakage Challenge Suite (`leakage_challenge_210`, `run_leakage_challenge_suite`):**
    - **Confusion Matrix (`150` positive leaky, `60` clean/hard-benign across `14` families × `15` scenarios):** **TP = `130`, FN = `20`, FP = `0`, TN = `60`** (`20,502.95 ms`).
@@ -81,3 +81,20 @@ and label timing in the actual evaluation. Those checks are not part of this
 overlap comparison. Single-run timings include different amounts of surrounding
 work and are not suitable for ranking performance. This is a maintainer-run
 smoke comparison, not independent evidence of superiority.
+
+## Rare-event and scaling run (`scripts/benchmark_scaling.py`)
+
+Maintainer-run, synthetic data, `profile="fast"`, `LogisticRegression`, Python 3.14.3, scikit-learn 1.8.0, veripattern 0.10.0, Windows 11, single job. Peak memory is the Python-allocator peak (`tracemalloc`), not process RSS. Reproduce with `python scripts/benchmark_scaling.py --sizes 10000 100000 1000000`.
+
+| Scenario | Result |
+|---|---|
+| 1% positive rate, 20,000 rows, a near-copy of the label added as a feature (5 seeds) | flagged 5/5 |
+| Same data without the planted feature (5 seeds) | 0/5 false alarms; assessment is `INSUFFICIENT_EVIDENCE`, not a clean certificate |
+
+| Rows (clean, 30% positives) | Seconds | Peak MB |
+|---|---|---|
+| 10,000 | 5.2 | 4.2 |
+| 100,000 | 11.9 | 39.3 |
+| 1,000,000 | 81.5 | 390.9 |
+
+Limits: one synthetic generator, one estimator, five seeds, one machine. This does not cover the known XOR and nonlinear misses, panel data, text or images, and it is not independent evidence. The 10M-row claim has not been measured.

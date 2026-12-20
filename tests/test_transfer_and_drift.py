@@ -1,6 +1,10 @@
 """Tests for Transferability Engine (positive & negative transfer) and Drift Monitor."""
 
+import json
+
 import numpy as np
+import pandas as pd
+import pytest
 
 from veripattern.core.models import ContextSpec, Modality, PatternDefinition, PatternFamily, RepresentationBundle
 from veripattern.sdk.engine import PatternEngine
@@ -70,3 +74,31 @@ def test_drift_detection_and_regression_guard():
     reg = eng.drift.check_regression({"P1": 0.90, "P2": 0.85}, {"P1": 0.89, "P2": 0.70})
     assert reg["P1"] is True
     assert reg["P2"] is False
+
+
+def test_pattern_transfer_cli_evaluates_registered_motif_on_a_target_table(tmp_path):
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from veripattern.cli.main import app
+
+    db, source, output = (tmp_path / name for name in ("patterns.db", "target.csv", "transfer.json"))
+    motif = np.sin(np.linspace(0, 2 * np.pi, 16))
+    PatternEngine(str(db)).register(PatternDefinition(
+        pattern_id="P-REUSE", name="Sine motif", pattern_family=PatternFamily.TEMPORAL, pattern_type="time_series_motif",
+        context=ContextSpec(domain="source_sensors", modality=Modality.TIME_SERIES),
+        representations=RepresentationBundle(temporal={"shape_vector": (motif / motif.std()).tolist()}),
+    ))
+    rng = np.random.default_rng(42)
+    features = rng.normal(0, 0.5, (80, 48))
+    labels = np.arange(len(features)) % 2
+    for index in np.flatnonzero(labels):
+        start = rng.integers(0, 32)
+        features[index, start:start + 16] += motif * 2
+    pd.DataFrame(features).assign(label=labels).to_csv(source, index=False)
+    result = CliRunner().invoke(app, ["pattern-transfer", "P-REUSE", str(source), "--task", "classification",
+                                      "--target", "label", "--db", str(db), "--out", str(output)])
+    assert result.exit_code == 0, (result.output, result.exception)
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["verdict"] == "positive_transfer"
+    assert report["pattern_assisted_mean"] > report["baseline_mean"]

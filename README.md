@@ -2,7 +2,7 @@
 
 # VeriPattern *(formerly UPI)*
 
-**Leakage Auditing, Pipeline Permutation Verification & Machine-Discovered Knowledge Validation for Tabular & Time-Series ML**
+**Local-first ML validation, model release decisions, and reusable patterns for tabular and time-series workflows**
 
 [![PyPI version](https://img.shields.io/pypi/v/veripattern.svg)](https://pypi.org/project/veripattern/)
 [![Docs](https://img.shields.io/badge/docs-mkdocs_pages-teal.svg)](https://parthivpandya.github.io/VeriPattern/)
@@ -12,7 +12,7 @@
 [![Security: Bandit](https://img.shields.io/badge/security-bandit_0_issues-brightgreen.svg)](docs/SECURITY.md)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](pyproject.toml)
 
-*Find documented leakage risks in tabular datasets, scikit-learn pipelines, and time series. See which checks ran, export findings to CI, and keep your data local. No LLM, GPU, or cloud service is required.*
+*Check whether data is ready, whether a candidate model is better on the same holdout, and whether a discovered pattern helps on new data. Audit evaluation leakage along the way without replacing your training stack or uploading your data.*
 
 [Quickstart (`veripattern.audit`)](#-quickstart) · [L1–L8 Leakage Taxonomy](#-l1l8-leakage-taxonomy) · [Pipeline & Permutation Audit](#2-audit-datasets--real-sklearn-pipelines-veripatternaudit) · [TrainGuard](#5-veripattern-trainguard-trainingsession--veripatterntrain) · [Reproducible Benchmarks](#-reproducible-benchmarks-veripattern-v090-seed42) · [CLI & Integrations](#-cli-pytest-sarif--framework-integrations) · [Docs](#-documentation-index)
 
@@ -22,9 +22,19 @@
 
 ## ⚡ Why VeriPattern?
 
-Machine-learning pipelines fail silently when target proxies, full-data target encodings, pre-fitted scalers, repeated entity IDs, near-duplicate samples, or lookahead features contaminate cross-validation or holdout splits.
+An evaluation can be free of known leakage and still be unfit for release: an
+input field can disappear, overall accuracy can hide a regression in a segment,
+or a pattern that worked on one dataset can fail on the next. VeriPattern gives
+teams separate evidence for these decisions.
 
-**VeriPattern** (`veripattern v0.10.0`, evolved from **Universal Pattern Intelligence / UPI**) organizes its local-first platform into three clear products:
+| Workflow | Decision |
+|---|---|
+| [Dataset readiness](docs/CI_QUALITY_GATES.md#validate-a-data-or-model-release) | Did the new snapshot drop fields, change types, or add too many missing values? |
+| [Evaluation integrity](docs/CI_QUALITY_GATES.md) | Are the supplied splits, feature availability, and label windows consistent with the evaluation? |
+| [Model comparison](docs/CI_QUALITY_GATES.md#validate-a-data-or-model-release) | Does the candidate regress overall or in an important segment on the same labeled holdout? |
+| [Pattern reuse](docs/API_REFERENCE.md#evaluate-pattern-reuse-from-the-cli) | Does a registered pattern improve results on separate data versus a model trained without it? |
+
+**VeriPattern** (formerly **Universal Pattern Intelligence / UPI**) combines the release workflows above with three existing capabilities:
 
 1. **Product 1 — VeriPattern Audit (`veripattern.audit`):**
    - **Dataset & Pipeline Auditing:** Screens for linear and non-linear single-feature proxies, full-data target encoding (`L5`), globally standardized pre-scaled matrices, near-duplicates (`L6`), inferred entity/timestamp overlap (`L7`), and multi-step `horizon_contamination` (`L2`). See measured runtimes by profile in [the benchmarks](docs/BENCHMARKS.md).
@@ -57,7 +67,10 @@ Machine-learning pipelines fail silently when target proxies, full-data target e
 
 ## 🚀 Quickstart
 
-**Start here: reproduce a clean split, a planted leak, and an incomplete audit.**
+**Start with the decision you need to make.** Check [a data or model release](docs/CI_QUALITY_GATES.md#validate-a-data-or-model-release)
+or [measure whether a pattern transfers](docs/API_REFERENCE.md#evaluate-pattern-reuse-from-the-cli)
+from the current checkout. To try the evaluation integrity check, reproduce
+a clean split, a planted leak, and an incomplete audit.
 From a checkout, run:
 
 ```bash
@@ -77,6 +90,8 @@ Remove `future_target` and rebuild the dataset from features available at predic
 See the [CI gate guide](docs/CI_QUALITY_GATES.md) to start in report-only mode and enable blocking when ready.
 
 ### 1. Installation
+
+> **Status:** Beta. Published release: `0.10.0`. The `dataset-readiness`, `model-compare`, and `pattern-transfer` commands are on `main` and not yet in the published package (see [CHANGELOG](CHANGELOG.md)).
 
 ```bash
 # Minimal local-first core (`veripattern.audit` + tabular/time-series engine)
