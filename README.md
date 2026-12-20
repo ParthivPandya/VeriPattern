@@ -91,7 +91,7 @@ See the [CI gate guide](docs/CI_QUALITY_GATES.md) to start in report-only mode a
 
 ### 1. Installation
 
-> **Status:** Beta. Published release: `0.10.0`. The `dataset-readiness`, `model-compare`, and `pattern-transfer` commands are on `main` and not yet in the published package (see [CHANGELOG](CHANGELOG.md)).
+> **Status:** Beta. Published release: `0.10.0`. On `main` only (not yet published): `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check`, `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover.
 
 ```bash
 # Minimal local-first core (`veripattern.audit` + tabular/time-series engine)

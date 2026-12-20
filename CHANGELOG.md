@@ -5,6 +5,7 @@
 - Check dataset readiness against an approved snapshot, including schema changes and increasing missingness.
 - Compare two models on the same holdout using accuracy or MAE, overall and by segment, with report-only and CI blocking modes.
 - Run registered pattern transfer experiments directly from the CLI and export the complete JSON report.
+- Add `veripattern profile` and `veripattern automl`: automatic data understanding and leakage-aware model building for tabular classification and regression, with group or time validation, baseline-gated candidates, a leakage audit of the winner, an untouched holdout with interval, and a deployable package (model, predict/serve scripts, model card, evidence card, checksums). Stops with `NEEDS_INPUT` when the data suggests groups or time that were not declared. See `docs/AUTOML.md` for scope and limits.
 - Add `text-overlap` (near-duplicate and benchmark-contamination detection), `image-overlap` (perceptual-hash copies), `llm-config-check` (base model, tokenizer, chat template and LoRA drift) and `evidence-card` (JSON/HTML card with verified, failed, missing and not-evaluated states; ingests `dvc.lock` and MLflow file-store runs).
 - Add `audit-diff --markdown` for pull-request comment bodies.
 - Generate `docs/GENERATED_CAPABILITIES.md` from the CLI and test tree; a test fails when it is stale.

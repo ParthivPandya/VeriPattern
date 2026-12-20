@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -853,6 +854,58 @@ def llm_config_check(
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     _write_release_check(report.model_dump_json(indent=2), output, blocked=report.verdict != "PASS" and not report_only)
+
+
+def _load_frame(path: Path) -> Any:
+    from veripattern.analyze import _load_input_table, _to_frame
+
+    return _to_frame(_load_input_table(path))
+
+
+@app.command("profile")
+def profile_cmd(
+    source: Path = typer.Argument(..., help="CSV, JSON or Parquet table"),
+    target: str | None = typer.Option(None, help="Target column; omit to get candidates and questions"),
+    groups: str | None = typer.Option(None, help="Column identifying rows that share an entity"),
+    time: str | None = typer.Option(None, help="Time-order column"),
+) -> None:
+    """Understand a dataset: column roles, task, class balance, and the questions the data cannot answer."""
+    from veripattern.data_profile import profile_dataset
+
+    try:
+        report = profile_dataset(_load_frame(source), target, groups=groups, time=time)
+    except (OSError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(report.model_dump_json(indent=2))
+
+
+@app.command("automl")
+def automl_cmd(
+    source: Path = typer.Argument(..., help="CSV, JSON or Parquet table"),
+    target: str = typer.Option(..., help="Target column"),
+    out: Path = typer.Option(..., "--out", help="Directory for the model package and report"),
+    groups: str | None = typer.Option(None, help="Hold out and cross-validate whole entities"),
+    time: str | None = typer.Option(None, help="Validate forward in time on this column"),
+    task: str = typer.Option("auto", help="auto, classification or regression"),
+    seed: int = typer.Option(42),
+    no_tune: bool = typer.Option(False, "--no-tune", help="Skip hyperparameter search"),
+    accept_defaults: bool = typer.Option(False, "--accept-defaults",
+                                         help="Proceed with a random split even if the data suggests groups or time"),
+    report_only: bool = typer.Option(False, "--report-only", help="Exit 0 even when no model is offered"),
+) -> None:
+    """Build, compare, leakage-audit and package a tabular model; stop and ask when the data is ambiguous."""
+    from veripattern.automodel import automodel
+
+    if task not in ("auto", "classification", "regression"):
+        raise typer.BadParameter("Choose auto, classification or regression.", param_hint="--task")
+    try:
+        result = automodel(_load_frame(source), target, groups=groups, time=time, task=task,  # type: ignore[arg-type]
+                           seed=seed, tune=not no_tune, accept_defaults=accept_defaults, out_dir=out)
+    except (OSError, ValueError, ImportError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(result.model_dump_json(indent=2))
+    if result.status != "READY" and not report_only:
+        raise typer.Exit(1)
 
 
 @app.command("evidence-card")

@@ -10,6 +10,7 @@ A command is listed as *referenced by tests* when its name appears as a quoted s
 | `veripattern applicability` | Check target-domain applicability and detector compatibility without evaluating similarity blindly. | `test_v03_audit_fixes.py` |
 | `veripattern audit` | Fast standalone ML leakage & split audit (zero Pattern DNA / discovery overhead). | `test_audit_v08.py` |
 | `veripattern audit-diff` | Compare two reports and distinguish fixed, missing, and changed evidence. | `test_audit_v08.py` |
+| `veripattern automl` | Build, compare, leakage-audit and package a tabular model; stop and ask when the data is ambiguous. | `test_automodel.py` |
 | `veripattern benchmark` | Run the reproducible 3-domain UPI benchmark suite. | **none** |
 | `veripattern compare` | Compare two patterns via Pattern DNA and Contradiction analysis. | **none** |
 | `veripattern dataset-readiness` | Check a new dataset snapshot for schema and missingness regressions. | `test_text_and_evidence.py` |
@@ -26,6 +27,7 @@ A command is listed as *referenced by tests* when its name appears as a quoted s
 | `veripattern model` | Verify TrainGuard model-evidence bundles and enforce deployment quality gates. | `test_trainguard.py` |
 | `veripattern model-compare` | Compare candidate and baseline predictions on the same holdout. | `test_release_checks.py` |
 | `veripattern pattern-transfer` | Measure whether a registered pattern helps on a separate labeled dataset. | `test_transfer_and_drift.py` |
+| `veripattern profile` | Understand a dataset: column roles, task, class balance, and the questions the data cannot answer. | `test_automodel.py` |
 | `veripattern publish` | Bundle local patterns into a signed/hashed Pattern Pack and publish to a registry directory. | **none** |
 | `veripattern search` | Search registered patterns. | **none** |
 | `veripattern serve` | Start the VeriPattern REST API server. | **none** |
