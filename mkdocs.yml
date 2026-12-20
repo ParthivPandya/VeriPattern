@@ -52,6 +52,7 @@ nav:
       - Feature Support Matrix: FEATURE_SUPPORT_MATRIX.md
       - Orchestration architecture: ORCHESTRATION.md
       - Verified AutoML: AUTOML.md
+      - Time-series and trading validation: TRADING.md
       - Generated Capabilities: GENERATED_CAPABILITIES.md
   - Architecture & Core Specs:
       - Architecture Overview: ARCHITECTURE.md

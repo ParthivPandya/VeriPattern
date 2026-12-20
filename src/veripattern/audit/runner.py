@@ -683,6 +683,7 @@ def audit(
     purge_samples: int = 0,
     embargo_samples: int = 0,
     label_end_times: str | Any | None = None,
+    split: tuple[Any, Any] | None = None,
     feature_available_at: Mapping[str, str] | None = None,
     fold_contract: FoldContract | None = None,
     interaction_features: Sequence[str] | None = None,
@@ -732,6 +733,32 @@ def audit(
         else:
             y_input = y
 
+    if split is not None:
+        if test_data is not None or X_test is not None:
+            raise ValueError("Pass either `split=(train_idx, test_idx)` or `test_data`/`X_test`, not both.")
+        full = _to_dataframe(raw_input)
+        train_idx, test_idx = (np.asarray(part, dtype=int) for part in split)
+        if len(train_idx) == 0 or len(test_idx) == 0:
+            raise ValueError("`split` needs non-empty train and test indices.")
+        if min(train_idx.min(), test_idx.min()) < 0 or max(train_idx.max(), test_idx.max()) >= len(full):
+            raise ValueError("`split` indices must be valid row positions of the supplied data.")
+
+        def _take(values: Any, idx: np.ndarray) -> Any:
+            if values is None or isinstance(values, str):
+                return values
+            if isinstance(values, (pd.Series, pd.Index)):
+                return values.iloc[idx].reset_index(drop=True) if isinstance(values, pd.Series) else values[idx]
+            return np.asarray(values)[idx]
+
+        test_data = full.iloc[test_idx].reset_index(drop=True)
+        y_test = _take(y_input, test_idx) if y_test is None else y_test
+        groups_test = _take(groups, test_idx) if groups_test is None else groups_test
+        raw_input = full.iloc[train_idx].reset_index(drop=True)
+        y_input = _take(y_input, train_idx)
+        groups = _take(groups, train_idx)
+        timestamps = _take(timestamps, train_idx)
+        timestamp = _take(timestamp, train_idx)
+        label_end_times = _take(label_end_times, train_idx)
     df = _to_dataframe(raw_input)
     if fold_contract is not None:
         if feature_available_at is not None or label_end_times is not None:

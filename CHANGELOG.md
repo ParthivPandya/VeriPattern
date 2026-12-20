@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `TradingDaySplit` (whole-session walk-forward folds with label-horizon purging and day embargo), `cost_aware_placebo` (net-after-cost expectancy against shuffled-label, time-shifted and random-entry nulls, with a day-clustered bootstrap interval and an evidence bar), `audit(split=(train_idx, test_idx))` for pre-computed splits, and `unlock_plan(report)` to show which input unlocks each not-evaluated check. See `docs/TRADING.md`.
+
 ## [0.11.0] - 2026-12-21
 
 - Check dataset readiness against an approved snapshot, including schema changes and increasing missingness.
