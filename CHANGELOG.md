@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `feature_drift`, `outcome_rate_drift`, `drift_by_day` and `rolling_drift`, `cross_index_expectancy` (per-index net expectancy with a machine-readable share verdict) and `export_report_bundle` / `hash_data` (report, data hash, git commit, optional Ed25519 signature; verifiable with `verify_evidence_bundle`). See `docs/TRADING.md`.
 - Add EvidenceBar, evaluate_rule, evaluate_rule_family (BH false-discovery control), a hash-chained HypothesisRegistry that freezes rules before evaluation, ule_counterexamples and alsify_rule for plain boolean rules. See docs/TRADING.md.
 - Add `TradingDaySplit` (whole-session walk-forward folds with label-horizon purging and day embargo), `cost_aware_placebo` (net-after-cost expectancy against shuffled-label, time-shifted and random-entry nulls, with a day-clustered bootstrap interval and an evidence bar), `audit(split=(train_idx, test_idx))` for pre-computed splits, and `unlock_plan(report)` to show which input unlocks each not-evaluated check. See `docs/TRADING.md`.
 

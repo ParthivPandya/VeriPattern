@@ -73,7 +73,41 @@ numeric quartiles and reports slices where net expectancy is not positive althou
 `falsify_rule(rule, frame, outcome)` runs the same rule through `FalsificationEngine` (numeric columns only);
 `rule_to_pattern` builds the `PatternDefinition` and detector if you need them directly.
 
-## Not built yet
+## Drift by feature, day and rolling window, plus outcome drift
 
-One-call evidence-bundle export for arbitrary reports, per-feature and rolling drift with outcome-rate drift, and
-per-index transfer expectancy.
+```python
+vp.feature_drift(reference_df, current_df)                     # KS (numeric) / chi-square (categorical), BH-adjusted
+vp.outcome_rate_drift(ref_pnl, cur_pnl)                        # win rate (z-test) and mean P&L (Welch t-test)
+vp.drift_by_day(features, days, pnl, reference_days=20)        # every later day vs the first 20 days
+vp.rolling_drift(features, pnl, window=200, step=200)          # each window vs the first window
+```
+
+Each window is compared with one fixed reference, with false-discovery control across features inside a window only.
+Many windows means many tests, so treat isolated flags as leads.
+
+## Cross-index expectancy and a share verdict
+
+```python
+rep = vp.cross_index_expectancy({"NIFTY": df1, "BANKNIFTY": df2}, rule, pnl="pnl", day="day",
+                                source="NIFTY", cost=52)
+rep.verdict   # "share" | "do_not_share" | "inconclusive"
+rep.reasons   # e.g. ["source_not_promoted:..."], ["insufficient_evidence_on:BANKNIFTY"]
+```
+
+The same frozen rule is evaluated on every index against the evidence bar (cost may be per index). A target holds
+only if it has enough trades and days, positive net expectancy, a day-clustered interval above zero and a
+Benjamini-Hochberg-adjusted permutation p-value at or below alpha.
+
+## One-call report bundle
+
+```python
+vp.export_report_bundle("audit.json", "evidence/", data=df, private_pem=pem, signer_id="me")
+vp.verify_evidence_bundle("evidence/", public_pem=pub)
+```
+
+Copies the report (and optional `extra_files`), records the data SHA-256 (file path, DataFrame or array), the git
+commit with a dirty flag (null when git is unavailable, listed under `limitations`), checksums, and an optional
+Ed25519 signature. Files outside the checksum list are not covered.
+
+All eight gaps raised from the trading-research use are now covered. Intraday-sequence data beyond trading-day
+grouping, and a CLI for these functions, are not built.

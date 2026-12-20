@@ -464,6 +464,8 @@ def verify_evidence_bundle(
             if isinstance(ev_data, dict):
                 if ev_data.get("bundle_type") == "model_training":
                     required_files = MODEL_EVIDENCE_REQUIRED_FILES
+                elif ev_data.get("bundle_type") == "report":
+                    required_files = ("evidence.json", *map(str, ev_data.get("files", [])))
                 pkg_ver = str(ev_data.get("veripattern_version", ""))
                 ver_compat = bool(pkg_ver) and Version(pkg_ver).major == Version(__version__).major
         except (json.JSONDecodeError, InvalidVersion, UnicodeDecodeError):
