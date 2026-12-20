@@ -10,9 +10,9 @@ VeriPattern is a verification-first orchestration layer: it automates the decisi
 | Problem selection | Classification or regression | Implemented. Clustering, anomaly detection, forecasting models, recommendation: not built |
 | Pipeline construction | Imputation, encoding, scaling, missing indicators, candidate families | Implemented for tabular data. Text, image, date expansion: not built |
 | Validation strategy | Stratified, grouped or time-ordered splits; groups plus time is rejected | Implemented |
-| Verification | Leakage audit, baseline gate, untouched holdout with bootstrap interval | Implemented. Calibration, robustness, uncertainty: recorded as `not_evaluated` |
+| Verification | Leakage audit, baseline gate, untouched holdout with bootstrap interval | Implemented, including holdout robustness, calibration (binary) and conformal intervals (regression). Fairness, drift: `not_evaluated` |
 | Model selection | Simplest candidate within one standard error of the best; small tuning search | Implemented |
-| Delivery | Model, predict/serve scripts, model card, evidence card, reproducibility, checksums | Implemented (no auth on `serve.py`) |
+| Delivery | Model, predict/serve scripts, model card, evidence card, reproducibility, checksums | Implemented (API-key auth, tested with FastAPI TestClient; no TLS or rate limiting) |
 
 ## Principles
 

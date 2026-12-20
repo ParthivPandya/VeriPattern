@@ -30,12 +30,12 @@ Statuses: `READY`, `NEEDS_INPUT`, `NO_DEFENSIBLE_MODEL`, `BLOCKED`. The command 
 
 ## What you get
 
-`model.joblib`, `predict.py` (score a CSV), `serve.py` (minimal FastAPI template), `MODEL_CARD.md`, `report.json`, `evidence_card.json` and `.html`, `reproducibility.json` (versions, seed, data hash, feature list), `requirements.txt`, and `checksums.sha256`.
+`model.joblib`, `predict.py` (score a CSV), `serve.py` (FastAPI API with `/health` and `/predict`, API-key auth that fails closed, and a row limit), `uncertainty.json` (regression only), `MODEL_CARD.md`, `report.json`, `evidence_card.json` and `.html`, `reproducibility.json` (versions, seed, data hash, feature list), `requirements.txt`, and `checksums.sha256`.
 
 ## Limits you should know
 
 - The holdout score is one observed estimate, not a guarantee. A `leakage_assessment` of `INSUFFICIENT_EVIDENCE` means the fast audit found nothing, not that none exists; the known XOR and nonlinear misses apply (see [Benchmarks](BENCHMARKS.md)).
-- Robustness, subgroup fairness, and drift behaviour are marked `not_evaluated` in the evidence card. The model card's intended use is left for you to fill in.
-- `model.joblib` is a pickle. Load it only when its hash matches `checksums.sha256`, in a matching environment. `serve.py` has no authentication.
+- `report.json` `checks` holds holdout stress tests (10% missing values, noise at 0.1 std; default tolerance 10% relative degradation), binary-classification calibration (ECE, threshold 0.1) and, for regression, a split-conformal 90% interval whose coverage is verified on held-out rows. These are single-holdout estimates. Subgroup fairness and drift behaviour stay `not_evaluated` in the evidence card. The model card's intended use is left for you to fill in.
+- `model.joblib` is a pickle. Load it only when its hash matches `checksums.sha256`, in a matching environment. Set `VERIPATTERN_API_KEY` before serving; without it `serve.py` returns 503 unless `VERIPATTERN_ALLOW_ANONYMOUS=1` (local use only). Add TLS and rate limiting yourself.
 - The search space is small by design; this is not a replacement for a long AutoML search on large data. Models are fit on the development split and evaluated on the holdout; the shipped model is not refit on the holdout.
 - `veripattern.trainguard.auto_train` now accepts `groups=` or `time=` (grouped or time-ordered folds); without them it still uses shuffled K-fold. `automl` remains the full pipeline.

@@ -31,4 +31,4 @@
 
 ## Orchestration direction
 
-Planned, not shipped: clustering and anomaly detection, forecasting-specific models, text and image inputs, Excel/database ingestion, calibration, robustness and uncertainty checks, combined group-and-time splits, and an authenticated prediction API.
+Planned, not shipped: clustering and anomaly detection, forecasting-specific models, text and image inputs, Excel/database ingestion, combined group-and-time splits, multiclass calibration and classification uncertainty, fairness and drift checks. (Holdout robustness, binary calibration, regression conformal intervals and an API-key-protected prediction API are implemented.)

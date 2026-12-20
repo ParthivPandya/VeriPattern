@@ -17,7 +17,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from scipy.stats import loguniform
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier, DummyRegressor
@@ -52,6 +52,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 from veripattern import __version__
 from veripattern.data_profile import DatasetProfile, profile_dataset
 from veripattern.evidence_card import EvidenceItem, build_evidence_card, render_card_html
+from veripattern.model_checks import calibration_check, conformal_interval, robustness_check
 
 Status = Literal["READY", "NEEDS_INPUT", "NO_DEFENSIBLE_MODEL", "BLOCKED"]
 MIN_ROWS = 100
@@ -87,6 +88,7 @@ class AutoModelResult(BaseModel):
     leakage_assessment: str
     warnings: list[str]
     package_dir: str | None
+    checks: dict[str, Any] = Field(default_factory=dict)
     note: str = ("Scores are observed estimates on one untouched holdout. The package is not a claim that the model is "
                  "fair, safe, calibrated for your population or fit for deployment without your own review.")
 
@@ -354,9 +356,14 @@ def automodel(
 
     result = finish("READY", split_strategy=strategy, candidates=candidates, selected=chosen[0].name,
                     tuned_params=tuned, holdout=holdout, leakage_assessment=leak)
+    result.checks = _run_checks(final, X_hold, y_hold, point, is_clf, seed)
+    for name, check in result.checks.items():
+        if check.get("passed") is False:
+            result.warnings.append(f"Check {name} did not pass; see report.json.")
+    uncertainty = result.checks.get("uncertainty")
     if out_dir is not None:
         result.package_dir = str(out_dir)
-        _write_package(out_dir, result, final, features, frame[features + [target]], seed)
+        _write_package(out_dir, result, final, features, frame[features + [target]], seed, uncertainty)
     return result
 
 
@@ -386,33 +393,100 @@ if __name__ == "__main__":
     main()
 '''
 
-SERVE_PY = '''"""Minimal prediction API: uvicorn serve:app. Requires fastapi and uvicorn. Add authentication before exposing it."""
+SERVE_PY = '''"""Prediction API: uvicorn serve:app.
+
+Set VERIPATTERN_API_KEY and send it as the X-API-Key header. Without a key the API refuses requests unless
+VERIPATTERN_ALLOW_ANONYMOUS=1 is set (local use only). Requires fastapi and uvicorn.
+"""
+import hmac
 import json
+import os
 from pathlib import Path
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 
 HERE = Path(__file__).parent
 FEATURES = json.loads((HERE / "reproducibility.json").read_text(encoding="utf-8"))["feature_columns"]
 MODEL = joblib.load(HERE / "model.joblib")
+INTERVAL_FILE = HERE / "uncertainty.json"
+HALF_WIDTH = json.loads(INTERVAL_FILE.read_text(encoding="utf-8"))["half_width"] if INTERVAL_FILE.exists() else None
+MAX_ROWS = int(os.environ.get("VERIPATTERN_MAX_ROWS", "1000"))
 app = FastAPI(title="VeriPattern model")
 
 
-@app.post("/predict")
+def require_key(x_api_key: str | None = Header(default=None)) -> None:
+    expected = os.environ.get("VERIPATTERN_API_KEY")
+    if not expected:
+        if os.environ.get("VERIPATTERN_ALLOW_ANONYMOUS") == "1":
+            return
+        raise HTTPException(status_code=503, detail="Set VERIPATTERN_API_KEY to enable predictions.")
+    if x_api_key is None or not hmac.compare_digest(x_api_key, expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok", "features": FEATURES}
+
+
+@app.post("/predict", dependencies=[Depends(require_key)])
 def predict(records: list[dict]) -> dict:
+    if len(records) > MAX_ROWS:
+        raise HTTPException(status_code=413, detail=f"At most {MAX_ROWS} records per request.")
     frame = pd.DataFrame(records)
     missing = [c for c in FEATURES if c not in frame.columns]
     if missing:
         raise HTTPException(status_code=422, detail=f"Missing required columns: {missing}")
-    return {"predictions": MODEL.predict(frame[FEATURES]).tolist()}
+    X = frame[FEATURES]
+    pred = MODEL.predict(X)
+    out: dict = {"predictions": pred.tolist()}
+    if hasattr(MODEL, "predict_proba"):
+        out["classes"] = MODEL.classes_.tolist()
+        out["probabilities"] = MODEL.predict_proba(X).tolist()
+    if HALF_WIDTH is not None:
+        out["interval_90"] = [[float(p) - HALF_WIDTH, float(p) + HALF_WIDTH] for p in pred]
+    return out
 '''
 
 
+def _run_checks(model: Any, X: pd.DataFrame, y: np.ndarray, point: Any, is_clf: bool, seed: int) -> dict[str, Any]:
+    checks: dict[str, Any] = {"robustness": robustness_check(model, X, y, point, higher_is_better=True, seed=seed)}
+    if is_clf:
+        calibration = calibration_check(model, X, y)
+        if calibration is not None:
+            checks["calibration"] = calibration
+    else:
+        interval = conformal_interval(model, X, y, seed=seed)
+        if interval is not None:
+            checks["uncertainty"] = interval
+    return checks
+
+
+def _check_items(checks: dict[str, Any]) -> list[EvidenceItem]:
+    def item(section: str, name: str, key: str, detail: str) -> EvidenceItem:
+        check = checks.get(key)
+        if check is None:
+            return EvidenceItem(section=section, name=name, status="not_evaluated")
+        passed = check.get("passed")
+        status = "verified" if passed is not False else "failed"
+        return EvidenceItem(section=section, name=name, status=status, detail=detail.format(**check))
+
+    return [
+        item("robustness", "stress_tests", "robustness",
+             "worst relative degradation {worst_relative_degradation} (tolerance {tolerance})"),
+        item("robustness", "expected_calibration_error", "calibration", "ECE {expected_calibration_error}"),
+        item("robustness", "conformal_interval", "uncertainty",
+             "half-width {half_width:.4g}, coverage {observed_coverage_on_verification_half}"),
+    ]
+
+
 def _write_package(out: Path, result: AutoModelResult, model: Pipeline, features: list[str],
-                   used: pd.DataFrame, seed: int) -> None:
+                   used: pd.DataFrame, seed: int, uncertainty: dict[str, Any] | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
+    if uncertainty is not None:
+        (out / "uncertainty.json").write_text(json.dumps(uncertainty, indent=2) + "\n", encoding="utf-8")
     joblib.dump(model, out / "model.joblib")
     (out / "predict.py").write_text(PREDICT_PY, encoding="utf-8")
     (out / "serve.py").write_text(SERVE_PY, encoding="utf-8")
@@ -438,7 +512,7 @@ def _write_package(out: Path, result: AutoModelResult, model: Pipeline, features
         f"- Tuned parameters: {result.tuned_params or 'defaults'}.", "",
         "## Decisions made automatically", *[f"- {d}" for d in result.decisions], "",
         "## Warnings", *([f"- {w}" for w in result.warnings] or ["- none"]), "",
-        "## Not evaluated", "- Robustness, fairness across subgroups, calibration beyond the Brier score, drift behaviour.",
+        "## Not evaluated", "- Fairness across subgroups and drift behaviour. Robustness, calibration and uncertainty are in report.json under `checks`.",
         "- Intended use and population: not specified; the author must add them before relying on this model.", "",
         "## Deployment", "- `pip install -r requirements.txt`; score a file with `python predict.py in.csv out.csv`.",
         "- `serve.py` is a minimal API template; add authentication, input limits and monitoring before exposing it.",
@@ -455,7 +529,7 @@ def _write_package(out: Path, result: AutoModelResult, model: Pipeline, features
         EvidenceItem(section="leakage", name="leakage_audit",
                      status="verified" if result.leakage_assessment != "NOT_EVALUATED" else "not_evaluated",
                      detail=result.leakage_assessment),
-        EvidenceItem(section="robustness", name="stress_tests", status="not_evaluated"),
+        *_check_items(result.checks),
         EvidenceItem(section="fairness", name="subgroup_evaluation", status="not_evaluated"),
     ]
     card = build_evidence_card(str(result.selected), __version__, items, artifact=out / "model.joblib")

@@ -1,6 +1,6 @@
 <div align="center">
 
-# VeriPattern *(formerly UPI)*
+# VeriPattern
 
 **The verification-first orchestration layer for machine learning: give it data, get the most defensible model the evidence supports**
 

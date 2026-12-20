@@ -45,7 +45,7 @@ def test_automodel_builds_defensible_package(tmp_path):
         assert (tmp_path / name).exists()
     card = json.loads((tmp_path / "evidence_card.json").read_text(encoding="utf-8"))
     states = {i["name"]: i["status"] for i in card["items"]}
-    assert states["stress_tests"] == "not_evaluated" and card["overall"] == "incomplete"
+    assert states["stress_tests"] == "verified" and states["subgroup_evaluation"] == "not_evaluated" and card["overall"] == "incomplete"
     frame = _tabular().drop(columns="target").head(5)
     frame.to_csv(tmp_path / "in.csv", index=False)
     subprocess.run([sys.executable, str(tmp_path / "predict.py"), str(tmp_path / "in.csv"), str(tmp_path / "out.csv")],
@@ -114,3 +114,70 @@ def test_auto_train_honours_groups_and_rejects_unsorted_time():
     assert rep.candidates
     with pytest.raises(ValueError):
         auto_train(X, y, time=rng.permutation(120), include_optional_gbdt=False)
+
+
+def _load_app(pkg, monkeypatch, key="secret"):
+    import importlib.util
+
+    if key:
+        monkeypatch.setenv("VERIPATTERN_API_KEY", key)
+    else:
+        monkeypatch.delenv("VERIPATTERN_API_KEY", raising=False)
+        monkeypatch.delenv("VERIPATTERN_ALLOW_ANONYMOUS", raising=False)
+    spec = importlib.util.spec_from_file_location("vp_serve", pkg / "serve.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.app
+
+
+def test_package_records_checks_and_api_enforces_auth(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    result = automodel(_tabular(600), "target", out_dir=tmp_path, tune=False)
+    assert result.status == "READY"
+    assert result.checks["robustness"]["scenarios"] and "calibration" in result.checks
+    card = json.loads((tmp_path / "evidence_card.json").read_text(encoding="utf-8"))
+    assert not any(i["status"] == "not_evaluated" and i["name"] in ("stress_tests", "expected_calibration_error")
+                   for i in card["items"])
+    rows = _tabular(50, seed=3).drop(columns="target").head(5).to_dict(orient="records")
+    rows = [{k: (None if isinstance(v, float) and pd.isna(v) else v) for k, v in r.items()} for r in rows]
+    client = TestClient(_load_app(tmp_path, monkeypatch))
+    assert client.post("/predict", json=rows).status_code == 401
+    ok = client.post("/predict", json=rows, headers={"X-API-Key": "secret"})
+    assert ok.status_code == 200 and len(ok.json()["probabilities"]) == 5
+    assert client.post("/predict", json=[{"x": 1}], headers={"X-API-Key": "secret"}).status_code == 422
+    closed = TestClient(_load_app(tmp_path, monkeypatch, key=None))
+    assert closed.post("/predict", json=rows).status_code == 503
+
+
+def test_regression_package_has_verified_conformal_interval(tmp_path):
+    rng = np.random.default_rng(1)
+    X = rng.normal(size=(800, 3))
+    frame = pd.DataFrame(X, columns=["a", "b", "c"])
+    frame["target"] = 2 * X[:, 0] - X[:, 1] + rng.normal(scale=0.5, size=800)
+    result = automodel(frame, "target", out_dir=tmp_path, tune=False)
+    assert result.status == "READY"
+    u = result.checks["uncertainty"]
+    assert abs(u["observed_coverage_on_verification_half"] - 0.9) < 0.1
+    assert (tmp_path / "uncertainty.json").exists()
+
+
+def test_robustness_check_flags_fragile_model():
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import accuracy_score
+
+    from veripattern.model_checks import robustness_check
+
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=300)})
+    y = (X["a"] > 0).astype(int).to_numpy()
+    model = LogisticRegression().fit(X, y)
+
+    class Fragile:
+        def predict(self, frame):
+            out = model.predict(frame.astype(float).fillna(0.0))
+            return np.where(frame["a"].isna(), 1 - out, out)
+
+    check = robustness_check(Fragile(), X, y, accuracy_score, higher_is_better=True, seed=0, tolerance=0.05)
+    assert not check["passed"]
