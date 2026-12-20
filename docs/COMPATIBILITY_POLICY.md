@@ -1,4 +1,4 @@
-# Compatibility & Migration Policy (`v0.9.1` → `v1.0.0`)
+# Compatibility & Migration Policy (`v0.10.0` → `v1.0.0`)
 
 ## Versioning Guarantees (SemVer 2.0.0)
 
