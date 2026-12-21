@@ -106,7 +106,7 @@ See the [CI gate guide](docs/CI_QUALITY_GATES.md) to start in report-only mode a
 
 ### 1. Installation
 
-> **Status:** Beta. Current release: `0.11.0`, which adds `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check` and `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover.
+> **Status:** Beta. Current release: `0.12.0`, which adds the trading-validation tools (`TradingDaySplit`, `cost_aware_placebo`, rule evidence bar and hypothesis registry, segmented drift, cross-index expectancy, report bundles) on top of `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check` and `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover.
 
 ```bash
 # Minimal local-first core (`veripattern.audit` + tabular/time-series engine)

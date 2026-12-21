@@ -1,6 +1,6 @@
 {
   "name": "@veripattern/sdk",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Typed TypeScript/JavaScript SDK client for the VeriPattern (formerly UPI) REST API.",
   "type": "module",
   "main": "./veripattern-client.ts",

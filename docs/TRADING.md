@@ -109,5 +109,29 @@ Copies the report (and optional `extra_files`), records the data SHA-256 (file p
 commit with a dirty flag (null when git is unavailable, listed under `limitations`), checksums, and an optional
 Ed25519 signature. Files outside the checksum list are not covered.
 
-All eight gaps raised from the trading-research use are now covered. Intraday-sequence data beyond trading-day
-grouping, and a CLI for these functions, are not built.
+## Intraday sequence windows
+
+```python
+w = vp.build_intraday_windows(bars, timestamp="ts", features=["px", "vol"], lookback=6,
+                              label_horizon="15min", max_gap="5min", require_label_in_session=True)
+folds = vp.TradingDaySplit(n_splits=5, label_horizon="15min").split(w.X, timestamps=w.timestamps,
+                                                                   label_end_times=w.label_end_times)
+```
+
+Each window holds the `lookback` bars up to a decision bar, all from one session. Decision bars with too little
+same-session history, windows with a gap over `max_gap`, and (optionally) windows whose label would end after the
+session's last bar are dropped, and the counts are reported. `X` has shape `(windows, lookback, features)`.
+
+## Command line
+
+`veripattern trading split | rule-evidence | drift | cross-index | bundle`. Rules are pandas expressions, for example
+`--rule "signal > 0.5 and minute < 660"`. The expression is evaluated by pandas in your process, so run only
+expressions you trust. `rule-evidence`, `drift` and `cross-index` exit 1 when the bar is not met, drift is found or the
+verdict is `do_not_share`; `--report-only` always exits 0. The hypothesis registry is Python-only, because it fingerprints
+function source.
+
+`cross_index_expectancy` and `build_intraday_windows` are also available from `veripattern.validation` (resolved
+lazily to avoid a circular import).
+
+All eight gaps raised from the trading-research use are now covered. Not built: sequence models themselves, and
+exchange-calendar awareness (sessions are calendar days in `session_tz`).

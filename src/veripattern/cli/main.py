@@ -521,6 +521,10 @@ def evidence_verify(
 model_app = typer.Typer(name="model", help="Verify TrainGuard model-evidence bundles and enforce deployment quality gates.")
 app.add_typer(model_app, name="model")
 
+from veripattern.cli.trading import trading_app
+
+app.add_typer(trading_app, name="trading")
+
 
 @model_app.command("verify")
 def model_verify(
