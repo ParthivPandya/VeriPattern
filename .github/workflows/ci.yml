@@ -127,7 +127,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-15 is pinned (Arm64): jobs on macos-latest (macOS 26) repeatedly failed to get a hosted runner
+        os: [ubuntu-latest, windows-latest, macos-15]
 
     steps:
       - name: Check out repository
