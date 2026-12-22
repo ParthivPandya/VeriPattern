@@ -31,7 +31,7 @@ jobs:
       - name: Install package with core extras and CI tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,cli,api,mcp,s3,duckdb,gbdt,docs,parquet]"
+          python -m pip install -e ".[dev,cli,api,mcp,s3,duckdb,gbdt,docs,parquet,yaml,polars]"
 
       - name: Run Ruff lint
         run: ruff check src tests

@@ -1027,6 +1027,11 @@ def validate_suite_cmd(
         raise typer.Exit(code=1)
 
 
+from veripattern.cli.quality import register_quality_commands
+
+register_quality_commands(app)
+
+
 def legacy_upi_app() -> None:
     """Deprecated CLI alias redirecting `upi` invocations to `veripattern`."""
     typer.echo(

@@ -14,7 +14,7 @@ Image file: veripattern_linkedin_1797792759323.jpg
 
 *Profile your data, build and compare candidate models with leakage-aware validation, and ship a verified model package. VeriPattern asks you only what the data cannot answer, and refuses to hand over a model it cannot defend. Under the hood: check whether data is ready, whether a candidate model is better on the same holdout, and whether a discovered pattern helps on new data. Audit evaluation leakage along the way without replacing your training stack or uploading your data.*
 
-[Quickstart (`veripattern.audit`)](#-quickstart) · [L1–L8 Leakage Taxonomy](#-l1l8-leakage-taxonomy) · [Pipeline & Permutation Audit](#2-audit-datasets--real-sklearn-pipelines-veripatternaudit) · [TrainGuard](#5-veripattern-trainguard-trainingsession--veripatterntrain) · [Reproducible Benchmarks](#-reproducible-benchmarks-veripattern-v090-seed42) · [CLI & Integrations](#-cli-pytest-sarif--framework-integrations) · [Docs](#-documentation-index)
+[Quickstart (`veripattern.audit`)](#-quickstart) · [Data-quality toolkit](#-data-quality-toolkit-new-in-013) · [L1–L8 Leakage Taxonomy](#-l1l8-leakage-taxonomy) · [Pipeline & Permutation Audit](#2-audit-datasets--real-sklearn-pipelines-veripatternaudit) · [TrainGuard](#5-veripattern-trainguard-trainingsession--veripatterntrain) · [Reproducible Benchmarks](#-reproducible-benchmarks-veripattern-v090-seed42) · [CLI & Integrations](#-cli-pytest-sarif--framework-integrations) · [Docs](#-documentation-index)
 
 </div>
 
@@ -65,6 +65,54 @@ teams separate evidence for these decisions.
 
 ---
 
+## 🧪 Data-quality toolkit (new in 0.13)
+
+Alongside the leakage-audit and AutoML workflow, VeriPattern now includes a local-first data-quality layer: pattern/rule validation, a semantic pattern registry, evidence-based regex inference, profiling, privacy-preserving dataset fingerprints with drift detection, data contracts, ML-readiness and LLM-dataset checks, repair suggestions and natural-language rules. Everything inferred is a **suggestion** until a person approves it. Existing APIs and commands are unchanged.
+
+```python
+import veripattern as vp
+
+rows = [
+    {"customer_id": "CUS-000001", "email": "ana@example.com", "age": 34},
+    {"customer_id": "CUS-000002", "email": "not-an-email", "age": 17},
+    {"customer_id": "CUSTOMER-3", "email": "li@example.org", "age": 41},
+]
+
+# 1) Validate with rules; values are redacted in exports by default
+result = vp.validate(rows, rules={
+    "customer_id": {"pattern": r"CUS-[0-9]{6}", "unique": True},
+    "email": {"semantic_type": "email"},
+    "age": {"type": "int", "min": 18, "max": 100},
+})
+print(result.valid, result.invalid_records, "of", result.total_records)
+
+# 2) Infer a regex from examples (a suggestion, never an enforced rule)
+ids = [f"CUS-{n:06d}" for n in range(1, 40)]
+print(vp.infer_regex(ids).regex)
+
+# 3) Learn a baseline fingerprint (no raw records stored) and detect drift
+baseline = vp.fingerprint([{"id": f"CUS-{n:06d}", "age": 20 + n % 40} for n in range(200)])
+drift = vp.compare(baseline, [{"id": f"CUSTOMER-{n}", "age": 20 + n % 40} for n in range(200)])
+print(drift.drifted, drift.max_severity.value)
+
+# 4) Natural-language rules are interpreted, then reviewed - nothing is enforced until approved
+rules = vp.from_text("Age must be between 18 and 100.", columns=["age"])
+rules.approve_all(by="reviewer")
+print(rules.validate(rows).invalid_records)
+```
+
+```bash
+veripattern scan data.csv                                   # profile + candidate patterns
+veripattern contract infer data.csv -o proposal.yaml        # a proposal; approve before enforcing
+veripattern dq validate data.csv --contract customers.yaml --fail-on error
+veripattern fingerprint train.csv -o base.vpf && veripattern dq compare base.vpf new.csv --fail-on high
+veripattern llm-check train.jsonl --format chat --max-tokens 4096
+```
+
+**What to know before relying on it:** the layer is new in 0.13 and has no production history; its accuracy evidence is synthetic ([inference accuracy](docs/benchmarks/pattern-inference-accuracy.md)); core loops are pure Python, so native pandas/PyArrow checks are much faster for simple rules ([performance](docs/performance.md)); no competing framework was benchmarked ([comparison](docs/research/feature-comparison.md)); and `import veripattern` is heavy because of the pre-existing audit imports. Full list: [limitations](docs/data-quality/limitations.md). Guides: [overview](docs/data-quality/index.md) · [CLI](docs/data-quality/cli.md) · [examples](examples/data_quality/) · [roadmap](docs/ROADMAP.md).
+
+---
+
 ## 🎯 L1–L8 Leakage Taxonomy
 
 | Taxonomy ID | Category | Implemented Checks (`veripattern.audit`) |
@@ -106,7 +154,7 @@ See the [CI gate guide](docs/CI_QUALITY_GATES.md) to start in report-only mode a
 
 ### 1. Installation
 
-> **Status:** Beta. Current release: `0.12.0`, which adds the trading-validation tools (`TradingDaySplit`, `cost_aware_placebo`, rule evidence bar and hypothesis registry, segmented drift, cross-index expectancy, report bundles) on top of `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check` and `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover.
+> **Status:** Beta. Current release: `0.13.0`, which adds the **data-quality layer** (F01–F14: universal validation, semantic pattern registry, automatic discovery, profiling, regex inference, data adapters, drift detection, ML-readiness checks, LLM dataset validation, CLI, fingerprints, data contracts, explainable repair and natural-language rules; see [Data-quality toolkit](#-data-quality-toolkit-new-in-013) and the [independent review](docs/reviews/INDEPENDENT_REVIEW.md) for known limits) on top of the 0.12.0 trading-validation tools (`TradingDaySplit`, `cost_aware_placebo`, rule evidence bar and hypothesis registry, segmented drift, cross-index expectancy, report bundles), `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check` and `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover. `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check` and `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover.
 
 ```bash
 # Minimal local-first core (`veripattern.audit` + tabular/time-series engine)
