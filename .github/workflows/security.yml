@@ -42,7 +42,7 @@ jobs:
           pip-audit --strict --progress-spinner off
 
       - name: Upload CycloneDX SBOM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: veripattern-cyclonedx-sbom
           path: security-artifacts/veripattern-sbom.cdx.json

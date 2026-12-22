@@ -56,7 +56,7 @@ jobs:
             cd "$GITHUB_WORKSPACE"
           fi
           twine check dist/*
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-distributions
           path: dist/*
@@ -142,7 +142,7 @@ jobs:
           test "$LEAKY_OUTCOME" = failure
           python -c 'import json; r=json.load(open("smoke/action-leaky.json")); assert r["verdict"]=="BLOCK" and r["leakage_report"]["has_failures"]'
           python -c 'import json; r=json.load(open("smoke/action-clean.sarif")); assert r["version"]=="2.1.0" and not any(x["level"]=="error" for x in r["runs"][0]["results"])'
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: published-wheel-gate-reports
