@@ -29,6 +29,19 @@
   - Stable exported JSON Schemas (`schemas/`), `migrate_evidence_envelope()` + `check_schema_compatibility()`, `docs/COMPATIBILITY_POLICY.md`, `docs/EXTERNAL_REVIEW_PACKAGE.md`, and maintainer onboarding ladder (`docs/MAINTAINERS.md`).
   - *Externally gated before tagging `1.0.0`:* independent external scientific & security reviewer sign-off, onboarding additional active maintainers, external challenge/replication submissions, and PyPI Trusted Publishing.
 
+## Data-quality layer (unreleased 0.13 line)
+
+Implemented, locally tested, not yet released: pattern/rule validation, semantic pattern registry (39 built-ins), regex inference and discovery, profiling, dataset fingerprints and drift, data contracts (inferred vs approved), ML-readiness and LLM-dataset checks, repair suggestions, natural-language rules and the matching CLI. Status per feature: [FEATURE_MATRIX](development/FEATURE_MATRIX.md).
+
+Planned, not shipped:
+
+- Faster execution (vectorised paths for pandas/Arrow/Polars, incremental fingerprints, streaming beyond CSV).
+- Lighter `import veripattern` (lazy audit/leakage imports behind a compatibility test, decision D-04).
+- Real-world evaluation corpora and a head-to-head benchmark against Great Expectations, Pandera and Pydantic on equal workloads.
+- A narrower hexadecimal class for UUID-like segments, and dropping low-support noise alternatives when one format dominates (see the [accuracy report](benchmarks/pattern-inference-accuracy.md)).
+- Pandera, Pydantic and Open Data Contract Standard interoperability; DuckDB, SQLAlchemy, Hugging Face and Spark adapters.
+- Python 3.11-3.13 and Linux/macOS verification of the new layer in CI, mypy/pyright on the new modules.
+
 ## Orchestration direction
 
 Planned, not shipped: clustering and anomaly detection, forecasting-specific models, text and image inputs, Excel/database ingestion, combined group-and-time splits, multiclass calibration and classification uncertainty, fairness and drift checks. (Holdout robustness, binary calibration, regression conformal intervals and an API-key-protected prediction API are implemented.)
