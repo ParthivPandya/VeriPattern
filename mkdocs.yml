@@ -1,4 +1,4 @@
-site_name: VeriPattern Documentation (v0.11.0)
+site_name: VeriPattern Documentation (v0.13.0)
 site_description: Local-first leakage auditing and reproducible evaluation for tabular and time-series ML.
 site_url: https://parthivpandya.github.io/VeriPattern/
 repo_url: https://github.com/ParthivPandya/VeriPattern
@@ -54,6 +54,40 @@ nav:
       - Verified AutoML: AUTOML.md
       - Time-series and trading validation: TRADING.md
       - Generated Capabilities: GENERATED_CAPABILITIES.md
+  - Data Quality (new, unreleased):
+      - Overview: data-quality/index.md
+      - Validation: data-quality/validation.md
+      - Semantic patterns: data-quality/patterns.md
+      - Discovery and regex inference: data-quality/discovery.md
+      - Profiling: data-quality/profiling.md
+      - Adapters: data-quality/adapters.md
+      - Fingerprints and drift: data-quality/drift.md
+      - Contracts: data-quality/contracts.md
+      - ML readiness: data-quality/ml.md
+      - LLM datasets: data-quality/llm.md
+      - Repair: data-quality/repair.md
+      - Natural-language rules: data-quality/nl-rules.md
+      - CLI: data-quality/cli.md
+      - Privacy: data-quality/privacy.md
+      - Limitations: data-quality/limitations.md
+      - Troubleshooting: data-quality/troubleshooting.md
+      - Migration and FAQ: data-quality/migration-faq.md
+      - API index: data-quality/api-reference.md
+      - Performance: performance.md
+      - Inference accuracy: benchmarks/pattern-inference-accuracy.md
+      - Architecture: development/ARCHITECTURE.md
+      - Decisions: development/DECISIONS.md
+      - API compatibility: development/API_COMPATIBILITY.md
+      - Competitor research: research/competitor-analysis.md
+      - Independent review: reviews/INDEPENDENT_REVIEW.md
+      - Feature comparison: research/feature-comparison.md
+      - Feature matrix: development/FEATURE_MATRIX.md
+      - Implementation plan: development/IMPLEMENTATION_PLAN.md
+      - Progress report: development/PROGRESS.md
+      - Repository audit: research/repository-audit.md
+      - Market positioning: research/market-positioning.md
+      - Technical differentiation: research/technical-differentiation.md
+      - Inference accuracy results (table): benchmarks/pattern-inference-accuracy-results.md
   - Architecture & Core Specs:
       - Architecture Overview: ARCHITECTURE.md
       - Vision: VISION.md

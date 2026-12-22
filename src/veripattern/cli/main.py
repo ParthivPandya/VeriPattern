@@ -521,6 +521,10 @@ def evidence_verify(
 model_app = typer.Typer(name="model", help="Verify TrainGuard model-evidence bundles and enforce deployment quality gates.")
 app.add_typer(model_app, name="model")
 
+from veripattern.cli.trading import trading_app
+
+app.add_typer(trading_app, name="trading")
+
 
 @model_app.command("verify")
 def model_verify(
@@ -1021,6 +1025,11 @@ def validate_suite_cmd(
     console.print_json(txt)
     if rep.verdict == "FAIL":
         raise typer.Exit(code=1)
+
+
+from veripattern.cli.quality import register_quality_commands
+
+register_quality_commands(app)
 
 
 def legacy_upi_app() -> None:

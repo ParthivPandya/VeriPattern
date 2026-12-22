@@ -22,8 +22,25 @@ from veripattern.validation.programme import (
 )
 from veripattern.validation.trading_splits import TradingDaySplit
 
+
+def __getattr__(name: str) -> object:
+    # Lazy: these modules import veripattern.rules, which imports this package.
+    lazy = {
+        "cross_index_expectancy": "veripattern.validation.cross_index_transfer",
+        "CrossIndexExpectancyReport": "veripattern.validation.cross_index_transfer",
+        "build_intraday_windows": "veripattern.validation.intraday",
+        "IntradayWindows": "veripattern.validation.intraday",
+    }
+    if name in lazy:
+        import importlib
+
+        return getattr(importlib.import_module(lazy[name]), name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 __all__ = [
     "CostPlaceboReport",
+    "CrossIndexExpectancyReport",
+    "IntradayWindows",
     "PlaceboBaselineReport",
     "PlaceboValidator",
     "ReplicationProgrammeRegistry",
@@ -34,8 +51,10 @@ __all__ = [
     "benjamini_hochberg",
     "benjamini_hochberg_adjust",
     "bonferroni_adjust",
+    "build_intraday_windows",
     "canonical_replication_manifest",
     "cost_aware_placebo",
+    "cross_index_expectancy",
     "deflated_performance_probability",
     "evaluate_replication_policy",
     "holm_bonferroni_adjust",

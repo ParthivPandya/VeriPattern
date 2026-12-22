@@ -1,6 +1,6 @@
 {
   "manifest_version": "5.0.0",
-  "veripattern_version": "0.11.0",
+  "veripattern_version": "0.13.0",
   "legacy_name": "upi-engine",
   "evidence_taxonomy": {
     "project_reuse": "Different applications consume the same pattern over partitioned subsets of one source archive",

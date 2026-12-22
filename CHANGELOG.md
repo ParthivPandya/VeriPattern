@@ -1,7 +1,27 @@
 # Changelog
 
-## Unreleased
+## [0.13.0] - 2026-12-22 - data-quality layer
 
+Added (all additive; existing APIs, CLI commands and output formats are unchanged):
+
+- `veripattern.validate` / `validate_file` (rule engine, stable issue codes, redacted exports, chunked CSV), `Table` adapters for records, dicts of columns, pandas, Polars, PyArrow, CSV/TSV/JSON/JSONL/Parquet/Excel, and `register_adapter`.
+- Semantic pattern registry (`register_pattern`, `get_pattern`, `list_patterns`, `search_patterns`, `SemanticPattern`) with 39 built-in patterns and entry-point plugins.
+- `infer_regex` and `discover` (evidence-based pattern inference with a held-out synthetic evaluation framework), `profile`, privacy-preserving `fingerprint` / `learn` / `load_fingerprint` (`.vpf` v1.0) and `compare` drift reports.
+- `veripattern.contract` (inferred vs approved constraints, YAML/JSON, diff with breaking-change classes, JSON Schema subset), `veripattern.ml` (dataset readiness, split comparison, scikit-learn gate), `veripattern.llm` (9 dataset formats, duplicates, PII indicators, split overlap), `suggest_repairs` (dry-run, audited, reversible repairs) and `from_text` natural-language rules (deterministic grammar; optional user-supplied interpreter).
+- CLI: `scan`, `regex`, `fingerprint`, `report`, `ml-check`, `llm-check`, `repair`, `patterns`, `contract ...`, and `dq discover|profile|validate|compare` (the legacy commands of the same names are untouched).
+- Optional extras `yaml`, `polars`, `arrow`, `excel`, `dq`; dev extra gains `hypothesis` and `pytest-cov`.
+- Docs under `docs/data-quality/`, research under `docs/research/`, development records under `docs/development/`, 14 runnable examples in `examples/data_quality/`, and `benchmarks/data_quality/run.py`.
+
+Known limits (see `docs/data-quality/limitations.md`): synthetic evidence only for inference accuracy; pure-Python throughput; no competitor benchmarks; Pandera/Pydantic/ODCS interoperability not implemented; verified locally on Python 3.14 only.
+
+- Fixed in `infer_regex` (data-quality layer): fragmented high-cardinality columns (e.g. random UUIDs) no longer take super-linear time (optional-block merging bounded to the 64 heaviest formats); letter/digit-interleaved formats with no stable literal merge into one alphanumeric segment (UUIDs and random codes give one alternative); values with no dominant format are declined with `reason="unstructured"`. Decision D-13; evaluation extended to 19 synthetic datasets. Docs: `docs/benchmarks/pattern-inference-accuracy.md`, `docs/performance.md`, `docs/data-quality/discovery.md`.
+- Known limits of that fix: noisy training values still become extra alternatives; thresholds are heuristics; consistently shaped text is not declined.
+- Independent-review corrections (see `docs/reviews/INDEPENDENT_REVIEW.md`): `date_iso`/`time_iso`/`datetime_iso8601` now reject the week, basic and hour-only forms that Python 3.11+ parsers accept, and `phone_us` rejects unbalanced parentheses; drift significance tests use the non-missing sample size, range expansion uses a sample-size-aware floor, native numbers no longer raise `pattern_drift` after int-to-float widening, category share flips are graded by total variation once the chi-square test is valid, and `dtype_change` reports the real share of stray values; `ml.check_dataset`/`compare_splits` type numeric CSV columns, match identifier and target names by token, and no longer flag `width` or a target called `y`; `from_text("... cannot be empty or missing")` means non-null; profile duplicate-row detection handles NaN consistently; `RepairPlan.revert` raises instead of silently returning repaired data when originals were not retained; `validate_dataset([])` reports `LLM_EMPTY_DATASET` (warning); `infer_regex` warns when minor formats (placeholders such as `N/A`) may have widened the main format.
+Release instructions for the maintainer (nothing here was executed): review `docs/development/DECISIONS.md` (D-01, D-03, D-04, D-07, D-11, D-12, D-13); bump `pyproject.toml`, `_version.py`, `sdk/typescript/package.json`, `benchmarks/manifest.json`, `conda/meta.yaml`, `mkdocs.yml` and this heading together (the README-version test enforces part of this); run CI on 3.11-3.14; tag and publish through the existing OIDC release workflow.
+
+## [0.12.0] - 2026-12-21
+
+- Add `build_intraday_windows` (same-session lookback windows with label end times and gap filters), the `veripattern trading` CLI (`split`, `rule-evidence`, `drift`, `cross-index`, `bundle`), and lazy exports of `cross_index_expectancy` from `veripattern.validation`.
 - Add `feature_drift`, `outcome_rate_drift`, `drift_by_day` and `rolling_drift`, `cross_index_expectancy` (per-index net expectancy with a machine-readable share verdict) and `export_report_bundle` / `hash_data` (report, data hash, git commit, optional Ed25519 signature; verifiable with `verify_evidence_bundle`). See `docs/TRADING.md`.
 - Add EvidenceBar, evaluate_rule, evaluate_rule_family (BH false-discovery control), a hash-chained HypothesisRegistry that freezes rules before evaluation, ule_counterexamples and alsify_rule for plain boolean rules. See docs/TRADING.md.
 - Add `TradingDaySplit` (whole-session walk-forward folds with label-horizon purging and day embargo), `cost_aware_placebo` (net-after-cost expectancy against shuffled-label, time-shifted and random-entry nulls, with a day-clustered bootstrap interval and an evidence bar), `audit(split=(train_idx, test_idx))` for pre-computed splits, and `unlock_plan(report)` to show which input unlocks each not-evaluated check. See `docs/TRADING.md`.
