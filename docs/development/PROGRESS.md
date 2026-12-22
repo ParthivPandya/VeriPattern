@@ -100,3 +100,69 @@ Selected because it was the highest-priority gap that needed no maintainer decis
 ## Next implementation task
 
 Vectorise or cache the tokenisation and clustering used by `infer_regex`/`discover` (they dominate the slowest features: `discover` about 1.1k rows/s, `fingerprint` about 1.9k rows/s), add a fragmented-identifier column to `benchmarks/data_quality/run.py`, and re-measure. Independent of that, D-04 (lazy top-level imports) needs a maintainer decision.
+
+---
+
+# Session 3: README and positioning (D-01)
+
+Context found on resuming: 0.13.0 had been released and merged by the maintainer, and an [independent review](../reviews/INDEPENDENT_REVIEW.md) (which recommended against calling the layer production-ready) had been added. README, `docs/index.md`, the `pyproject.toml` description and the MkDocs description were rewritten to lead with data quality (F01-F14 table with Python and CLI entry points, verified 60-second tour, CLI examples, honest comparison, known limits taken from the review); the ML-leakage/AutoML content is kept as Part 2. D-01 recorded as decided. Verified: README Python blocks execute (`tests/test_readme_examples.py`), all README links and anchors resolve, `mkdocs build --strict` passes, packaging/capability/example tests pass (21). Full suite not re-run (no code changes). Not changed in that session: PyPI classifiers/keywords (done in session 4), the GitHub repository description.
+
+---
+
+# Session 4: review follow-ups and F15-F20
+
+Scope requested: finish the open "compatibility and remaining items" (the independent review's open findings and the unchanged PyPI metadata) and add features F15-F20. Work was done in priority order as separate, tested slices. Every claim below was verified by running code; where something could not be verified it says so.
+
+## Status of the review's open items
+
+| Item | Status | Evidence |
+|---|---|---|
+| F-M1 regex execution bound | **Mitigated, not solved.** Parse-tree guard for repeated ambiguous alternation, applied everywhere (D-16). A deeper gap was found: contract patterns reached the engine pre-compiled and skipped *all* checks, including the old nested-quantifier one | `tests/test_regex_safety.py` (30 cases); timings behind the rules measured (`(a\|a)+` 16.8 s at n=26) |
+| F-H2 contract `valid=True` with unenforced constraints | **Mitigated additively** (D-15): `status`, `fully_enforced`, `require_approved` / `--require-approved`. Default behaviour unchanged, maintainer decision open | `tests/test_review_followups.py` |
+| F-H1 noise widens the dominant format | **Mostly fixed** (D-17): `noise_floor`. Effective from about 400 examples at 5 % junk; an extreme value inside the dominant structure still widens a range | `tests/test_inference_noise.py`; table in the accuracy report |
+| PyPI classifiers / keywords | **Done** in `pyproject.toml` (keywords, two Trove classifiers) | `test_packaging_extras`, `test_readme_examples` pass |
+| GitHub repository description | **Not changed**: a remote-settings change that needs your action (`gh repo edit ParthivPandya/VeriPattern --description "..."`) | - |
+| F-R1 CI matrix (3.11-3.14, Linux/macOS/Windows), F-H3 / D-04 import weight, F-M2..F-M8, low items | **Not addressed** in this session | still open |
+
+## Features
+
+| ID | Result |
+|---|---|
+| F15 | Implemented (`PatternLearner`). The explanation matches the requested format. `partial_fit` is **not** a true online algorithm (stated in code, docs and tests). The research directions (grammar induction, MDL, probabilistic generalisation) are **not** implemented |
+| F16 | Implemented (`DiscoveryProfile.generate`). Not a privacy guarantee; structure-faithful only; copy check against a supplied reference. A 66 s-for-10k-rows defect was found by measuring and fixed |
+| F17 | Implemented (`vp.diff`, `veripattern diff`) |
+| F18 | Implemented (`PatternValidator`). A design flaw was found by running it: learned min/max bounds made every fold of a 3-fold cross-validation fail, so ranges, allowed sets and uniqueness are opt-in (D-18) |
+| F19 | Implemented as an in-repo composite action; the script is executed in tests against recording stubs (7 tests, real bash). **Not run on a GitHub-hosted runner**; `require-approved` and the diff step need a release newer than 0.13.0 |
+| F20 | **Not built.** Genuine blocker: running the engine in a browser needs a maintainer decision (D-14) and depends on D-04. Design and measured facts in [PLAYGROUND_DESIGN](PLAYGROUND_DESIGN.md) |
+
+## Verification
+
+| Check | Result |
+|---|---|
+| Full suite (Windows, Python 3.14.3) | 706 collected: **703 passed, 3 skipped** (Postgres, S3, mlflow unavailable), 0 failed; 17 min. The independent review reported 594 passed, so about 109 tests were added in this session |
+| `ruff check src tests examples` | clean |
+| `bandit -r src -q` | exit 0 (seeded sampling annotated `# nosec B311`) |
+| `mkdocs build --strict` | passes |
+| README | Python blocks execute; links and anchors resolve (checked after the final edit) |
+| Accuracy tables | regenerated after the noise-floor change; no non-timing row changed at the standard 50-example size (a one-in-fifty example is exactly 2 %, not under the floor) |
+| Not run | the 1M-row benchmark; Python 3.11-3.13; Linux/macOS; the GitHub Action on a hosted runner; mypy/pyright |
+
+## Defects found by measuring or running (and fixed)
+
+1. Contract regexes bypassed every pattern check (security).
+2. My first regex guard flagged the built-in `semantic_version` pattern (false positive) and missed `(a|a)+`; both found by tests and timing, then corrected against measured behaviour.
+3. Generation took 66 s for 10k rows (re-parsing per value), then 51 s for 100k rows (retry storm on exhausted unique columns): now 1.1 s and 5.7-11 s.
+4. `PatternValidator` with learned ranges broke cross-validation (see F18).
+5. The first dataset-diff version reported one edit twice (type and pattern); `str` paths were treated as iterables of characters; key errors named the wrong side.
+6. The existing fingerprint test caught that set-aside noise would silently change fingerprint semantics; fingerprints now opt out.
+
+## Remaining issues
+
+* Everything marked "not addressed" in the review table, notably the CI matrix (release-blocking per the review) and D-04.
+* The regex guard is a filter, not a proof; a bounded-execution strategy needs a dependency decision.
+* `valid` semantics default (D-15) and the 2 % / 90 % and 50 % / 75 % thresholds are heuristics awaiting real-data evaluation.
+* The GitHub Action is unverified on a runner; F20 is blocked.
+
+## Next implementation task
+
+Run the CI matrix on 3.11-3.14 and three operating systems (release-blocking, and the only way to verify F19), then decide D-04 (which also unblocks F20). If CI is unavailable to the agent, the next code task is a bounded regex execution strategy (D-16) once you approve a dependency.

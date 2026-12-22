@@ -12,7 +12,11 @@ All names below are importable from the top level (`import veripattern as vp`, l
 | Profiling | `profile(data, config=None)`, `ProfileConfig`, `DataProfile`, `mask` | `veripattern.profiling` |
 | Fingerprints | `fingerprint(data, **config)`, `learn(data)`, `load_fingerprint(path)`, `Fingerprint.save/compare` | `veripattern.fingerprinting` |
 | Drift | `compare(baseline, current, *, config, accept)`, `DriftReport`, `DriftConfig` | `veripattern.monitoring` |
-| Contracts | `contract.infer`, `Contract` (`approve`, `reject`, `validate`, `compare`, `save`, `load`, `to_json_schema`), `contract.from_json_schema`, `compare_contracts` | `veripattern.contract` |
+| Contracts | `contract.infer`, `Contract` (`approve`, `reject`, `validate(..., require_approved=)`, `compare`, `save`, `load`, `to_json_schema`), `contract.from_json_schema`, `compare_contracts` | `veripattern.contract` |
+| Pattern learning (F15) | `PatternLearner` (`fit`, `partial_fit`, `matches`, `predict`, `score`, `explain`, `segments`, `to_dict`) | `veripattern.inference` |
+| Dataset diff (F17) | `diff(a, b, key=, columns=, sample=, patterns=)`, `DatasetDiff`, `ColumnChange` | `veripattern.diffing` |
+| Synthetic data (F16) | `DiscoveryProfile.generate(rows, seed=, reference=, avoid_originals=, columns=)`, `SyntheticData`, `SyntheticReport`, `sample_regex` | `veripattern.synthesis` |
+| scikit-learn (F18) | `PatternValidator`, `PatternValidationError` | `veripattern.integrations` |
 | ML readiness | `ml.check_dataset`, `ml.compare_splits`, `MLConfig`, `MLReadinessReport`, `veripattern.ml.sklearn.DatasetReadinessGate` | `veripattern.ml` |
 | LLM datasets | `llm.validate_dataset`, `llm.register_format`, `FormatSpec`, report classes | `veripattern.llm` |
 | Repair | `suggest_repairs(data, config=None, ...)`, `RepairPlan` (`apply`, `revert`, `to_json`, `from_json`), `RepairConfig` | `veripattern.repair` |
@@ -22,7 +26,7 @@ All names below are importable from the top level (`import veripattern as vp`, l
 
 ## Result model
 
-`ValidationResult` exposes `valid`, `total_records`, `invalid_records`, `issue_occurrences`, `failed_rules`, `rules_evaluated`, `errors`, `warnings`, `infos`, `issues_by_code`, `issues` (bounded sample; the counts stay exact), `issues_truncated`, `stopped_early`, `summary`, `explanation`, and `to_dict()/to_json()/to_html()/show()/format()`; values are excluded from exports unless `include_values=True`. Each `ValidationIssue` carries `code` (stable `IssueCode`), `severity`, `rule_id`, `column`, `row`, `expected`, `actual`, `recommendation` and `evidence`.
+`ValidationResult` exposes `valid`, `status` (`invalid`/`valid`/`valid_with_unenforced_constraints`), `fully_enforced`, `unenforced_constraints`, `total_records`, `invalid_records`, `issue_occurrences`, `failed_rules`, `rules_evaluated`, `errors`, `warnings`, `infos`, `issues_by_code`, `issues` (bounded sample; the counts stay exact), `issues_truncated`, `stopped_early`, `summary`, `explanation`, and `to_dict()/to_json()/to_html()/show()/format()`; values are excluded from exports unless `include_values=True`. Each `ValidationIssue` carries `code` (stable `IssueCode`), `severity`, `rule_id`, `column`, `row`, `expected`, `actual`, `recommendation` and `evidence`.
 
 ## Stability
 

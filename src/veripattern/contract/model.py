@@ -229,8 +229,13 @@ class Contract:
         return rules
 
     def validate(self, data: Any, *, strict: bool = False, include_inferred: bool = False, chunk_size: int | None = None, fail_fast: bool = False,
-                 max_issues: int = 1000, sample_limit: int = 20, include_values: bool = False) -> ValidationResult:  # fmt: skip
-        """Validate data (DataFrame, records, columns, or a CSV/JSON/JSONL/Parquet path) against approved constraints."""
+                 max_issues: int = 1000, sample_limit: int = 20, include_values: bool = False, require_approved: bool = False) -> ValidationResult:  # fmt: skip
+        """Validate data (DataFrame, records, columns, or a CSV/JSON/JSONL/Parquet path) against approved constraints.
+
+        Unapproved (inferred) constraints are never enforced. By default they add a ``RULES_NOT_APPROVED`` warning and the
+        result reports ``status == "valid_with_unenforced_constraints"`` while ``valid`` stays True (unchanged behaviour).
+        With ``require_approved=True`` the same condition is an error, so ``valid`` is False until every proposal is approved or rejected.
+        """
         from veripattern.inference.discovery import _to_table
         from veripattern.quality.engine import Validator
         from veripattern.quality.table import Table, detect_format, iter_csv_chunks, load_table
@@ -258,8 +263,10 @@ class Contract:
             table = data if isinstance(data, Table) else _to_table(data) if not isinstance(data, Mapping) else Table.from_any(data)
             self._note_deprecated(validator, table.columns)
             validator.validate_table(table)
-        self._post_checks(validator)
-        return validator.finish()
+        self._post_checks(validator, require_approved)
+        result = validator.finish()
+        result.unenforced_constraints = len(self.pending())
+        return result
 
     def _note_deprecated(self, validator: Any, present: list[str]) -> None:
         for name, col in self.columns.items():
@@ -271,11 +278,12 @@ class Contract:
                 )
                 validator.builder.note_rule(f"{name}.deprecated")
 
-    def _post_checks(self, validator: Any) -> None:
+    def _post_checks(self, validator: Any, require_approved: bool = False) -> None:
         pending = self.pending()
         if pending:
             validator.builder.add(
-                ValidationIssue(IssueCode.RULES_NOT_APPROVED, f"{len(pending)} inferred constraint(s) were not enforced because they have not been approved.", Severity.WARNING,
+                ValidationIssue(IssueCode.RULES_NOT_APPROVED, f"{len(pending)} inferred constraint(s) were not enforced because they have not been approved.",
+                                Severity.ERROR if require_approved else Severity.WARNING,
                                 "contract.approval", None, None, None, None, "Review the inferred constraints and call contract.approve(...), or validate with include_inferred=True for warnings only.",
                                 f"contract:{self.dataset}", {"pending": [f"{c}.{k}" for c, k, _ in pending][:20], "count": len(pending)})
             )

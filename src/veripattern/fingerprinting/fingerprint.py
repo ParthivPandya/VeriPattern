@@ -287,7 +287,7 @@ def fingerprint(data: Any, *, label: str = "", columns: Iterable[str] | None = N
     unknown = [c for c in names if not table.has_column(c)]
     if unknown:
         raise ConfigurationError(f"Unknown column(s) {unknown}. Available: {table.columns}")
-    disc_cfg = DiscoveryConfig(alternatives=False, sample=None, max_patterns=cfg.max_patterns, semantic=True)
+    disc_cfg = DiscoveryConfig(alternatives=False, sample=None, max_patterns=cfg.max_patterns, semantic=True, noise_floor=None)  # a fingerprint records every observed format, rare ones suppressed
     cols = {name: _column(name, table.column(name), cfg, disc_cfg) for name in names}
     corr = _correlations(table, cols, cfg) if cfg.privacy != "structure" else []
     return Fingerprint(cols, table.n_rows, cfg, label, corr, sampled_from)

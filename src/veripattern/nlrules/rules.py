@@ -331,6 +331,11 @@ def _interpret_clause(subject: str, predicate: str, original: str, columns: list
             re.compile(m.group(1))
         except re.error as exc:
             return [make({}, "low", ambiguities=[f"The regular expression is invalid: {exc}"])]
+        from veripattern.quality.regex_safety import unsafe_regex_reason
+
+        hazard = unsafe_regex_reason(m.group(1))
+        if hazard:
+            return [make({}, "low", ambiguities=[f"The regular expression is not accepted: it {hazard}."])]
         return [make({"pattern": m.group(1)}, assumptions=["The pattern must match the whole value."])]
     m = re.fullmatch(rf"(?:{_BE}\s+)?(?:a\s+|an\s+)?valid\s+(.+)", low)
     if m and not negated:

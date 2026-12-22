@@ -13,10 +13,11 @@ A command is listed as *referenced by tests* when its name appears as a quoted s
 | `veripattern automl` | Build, compare, leakage-audit and package a tabular model; stop and ask when the data is ambiguous. | `test_automodel.py` |
 | `veripattern benchmark` | Run the reproducible 3-domain UPI benchmark suite. | **none** |
 | `veripattern compare` | Compare two patterns via Pattern DNA and Contradiction analysis. | `test_cli_pipeline.py`, `test_contracts.py`, `test_quality_engine.py` |
-| `veripattern contract` | Infer, validate and compare data contracts. | `test_cli_pipeline.py`, `test_cli_quality.py` |
+| `veripattern contract` | Infer, validate and compare data contracts. | `test_cli_pipeline.py`, `test_cli_quality.py`, `test_github_action.py` |
 | `veripattern dataset-readiness` | Check a new dataset snapshot for schema and missingness regressions. | `test_text_and_evidence.py` |
+| `veripattern diff` | Show what changed between two datasets: rows added/removed/modified, columns, formats, and breaking changes. | `test_cli_pipeline.py`, `test_dataset_diff.py`, `test_github_action.py` |
 | `veripattern discover` | Ingest a dataset, discover patterns, and register candidates. | `test_api_cli_packs_security.py`, `test_cli_quality.py` |
-| `veripattern dq` | Data-quality workflows: validate, discover, profile, compare, fingerprint, contracts, repair, ML/LLM checks. | `test_cli_pipeline.py`, `test_cli_quality.py` |
+| `veripattern dq` | Data-quality workflows: validate, discover, profile, compare, fingerprint, contracts, repair, ML/LLM checks. | `test_cli_pipeline.py`, `test_cli_quality.py`, `test_dataset_diff.py`, `test_review_followups.py` |
 | `veripattern evidence` | Verify or inspect portable veripattern-evidence bundles. | `test_analyze_and_registry.py`, `test_audit_v08.py` |
 | `veripattern evidence-card` | Build a portable evidence card that separates verified, failed, missing and not-evaluated evidence. | `test_text_and_evidence.py` |
 | `veripattern export` | Export a pattern in UPI JSON, JSON-LD, or W3C PROV-O format. | **none** |
@@ -29,10 +30,10 @@ A command is listed as *referenced by tests* when its name appears as a quoted s
 | `veripattern llm-config-check` | Block silent changes to base model, tokenizer, chat template or LoRA settings. | `test_text_and_evidence.py` |
 | `veripattern mcp` | Start the VeriPattern Model Context Protocol (MCP) server over stdio for AI agents. | `test_packaging_extras.py` |
 | `veripattern ml-check` | ML readiness check (and optional split comparison). Exit 1 when findings reach --fail-on (default: error). | `test_cli_ai.py` |
-| `veripattern model` | Verify TrainGuard model-evidence bundles and enforce deployment quality gates. | `test_ml_readiness.py`, `test_trainguard.py` |
+| `veripattern model` | Verify TrainGuard model-evidence bundles and enforce deployment quality gates. | `test_ml_readiness.py`, `test_sklearn_integration.py`, `test_trainguard.py` |
 | `veripattern model-compare` | Compare candidate and baseline predictions on the same holdout. | `test_release_checks.py` |
 | `veripattern pattern-transfer` | Measure whether a registered pattern helps on a separate labeled dataset. | `test_transfer_and_drift.py` |
-| `veripattern patterns` | Inspect the semantic pattern registry. | `test_api_cli_packs_security.py`, `test_cli_quality.py`, `test_contracts.py`, `test_fingerprint_drift.py`, `test_inference.py`, `test_v03_audit_fixes.py` |
+| `veripattern patterns` | Inspect the semantic pattern registry. | `test_api_cli_packs_security.py`, `test_cli_quality.py`, `test_contracts.py`, `test_fingerprint_drift.py`, `test_inference.py`, `test_regex_safety.py`, `test_v03_audit_fixes.py` |
 | `veripattern profile` | Understand a dataset: column roles, task, class balance, and the questions the data cannot answer. | `test_automodel.py`, `test_cli_quality.py` |
 | `veripattern publish` | Bundle local patterns into a signed/hashed Pattern Pack and publish to a registry directory. | **none** |
 | `veripattern regex` | Infer a regular expression from example lines. Exits 1 when no reliable expression exists. | `test_cli_quality.py`, `test_fingerprint_drift.py`, `test_inference.py` |
@@ -46,5 +47,5 @@ A command is listed as *referenced by tests* when its name appears as a quoted s
 | `veripattern ui` | Generate a standalone HTML Pattern Explorer view of the registry. | **none** |
 | `veripattern uninstall` | Uninstall a Pattern Pack by archiving its patterns without destroying provenance. | **none** |
 | `veripattern update` | Update an installed Pattern Pack to the latest version available in a registry directory. | **none** |
-| `veripattern validate` | Run statistical, replication, and evidence gate validation on a registered pattern. | `test_cli_pipeline.py`, `test_cli_quality.py` |
+| `veripattern validate` | Run statistical, replication, and evidence gate validation on a registered pattern. | `test_cli_pipeline.py`, `test_cli_quality.py`, `test_github_action.py`, `test_review_followups.py` |
 | `veripattern validate-suite` | Offline purged walk-forward, leakage, multiple-testing & placebo validation suite. | `test_scientific_hardening_v07.py` |

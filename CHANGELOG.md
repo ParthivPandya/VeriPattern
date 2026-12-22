@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+Added (all additive; names, CLI commands and file formats that existed in 0.13.0 keep working; behaviour changes are listed separately below):
+
+- **F15 `vp.PatternLearner`**: an interpretable, LLM-free estimator over the regex-inference algorithm (`fit`, `partial_fit`, `matches`, `predict`, `score`, `explain` with segment-by-segment plain English). Not an online algorithm.
+- **F17 `vp.diff` / `veripattern diff`**: rows added/removed/modified (keyed or multiset), columns, type and format changes, null-rate changes, breaking-change classification, redacted output.
+- **F16 `DiscoveryProfile.generate`**: deterministic synthetic records from discovered formats with an optional copy check against the original data. Not a privacy guarantee.
+- **F18 `veripattern.integrations.PatternValidator`**: scikit-learn pipeline step that validates each batch against approved, learned-or-supplied structural expectations.
+- **F19 composite GitHub Action** `.github/actions/veripattern-data-quality` (validate against a contract; optional diff). Exercised against stubs only, **not on a GitHub runner**.
+- `ValidationResult.status` / `fully_enforced` / `unenforced_constraints`, `Contract.validate(require_approved=True)` and `--require-approved` (review item F-H2).
+- Docs: pages for F15-F19, an F20 design record (`docs/development/PLAYGROUND_DESIGN.md`; the browser playground is **not built**, decision D-14), decisions D-14 to D-18.
+
+Changed (corrections of wrong or unsafe results; see `docs/development/API_COMPATIBILITY.md`):
+
+- **Security:** contract patterns reached the engine pre-compiled and skipped every regex check; all checks now apply to string and compiled patterns and at contract/NL-rule load time, and repeated ambiguous alternation such as `(a|aa)+` / `(a|a)+` is rejected (review item F-M1). A contract that contained such a pattern will no longer load. This is a conservative filter, not a proof (D-16).
+- `infer_regex`: formats under 2 % beside a 90 %+ dominant format are set aside before generalising (`noise_floor`, default 0.02; `None` restores the old behaviour), so placeholders no longer widen the main format (review item F-H1). Such inputs now return `partial`. New `set_aside_*` fields; segment dicts gain structured keys. `DiscoveryConfig` gains `noise_floor`; fingerprints pass `None`.
+- `pyproject.toml`: new description, keywords and two Trove classifiers (data-quality positioning).
+
+Measured, one machine, noisy (see `docs/performance.md`): `vp.diff` about 1.4-2.2 s for 10k rows and 7-10 s for 100k rows; synthetic generation about 1 s for 10k rows and 6-11 s for 100k rows. Two performance defects were found and fixed while measuring the generator.
+
+Known limits: all new evidence is synthetic and local (Windows, Python 3.14); 3.11-3.13 and Linux/macOS not run; the GitHub Action and the `--require-approved` / diff inputs need a release newer than 0.13.0 to be usable from the action.
+
 ## [0.13.0] - 2026-12-22 - data-quality layer
 
 Added (all additive; existing APIs, CLI commands and output formats are unchanged):

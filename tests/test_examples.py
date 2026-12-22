@@ -26,6 +26,10 @@ EXPECTED = {
     "data_contracts.py": ["nothing is enforced", "reloaded equal: True"],
     "repair_plan.py": ["dry run", "nothing was discarded"],
     "natural_language_rules.py": ["NOTHING IS ENFORCED", "still need individual review"],
+    "pattern_learner.py": ["Segment 1:\nTwo uppercase alphabetic characters", "with placeholders: ^AB-[0-9]{4}$ | set aside: 10", "free text: No pattern was learned"],
+    "dataset_diff.py": ["Dataset Changes", "Rows modified                   12", "breaking: [('name', 'column_removed')]"],
+    "synthetic_data.py": ["not a privacy guarantee", "same seed, same data: True", "ids are new: True"],
+    "sklearn_pipeline.py": ["blocked before the model: 5 of 5 record(s) invalid", "approvals: ml-pipeline"],
 }
 
 
@@ -46,6 +50,9 @@ def test_example_runs(name):
         pytest.importorskip("pandas")
     if name == "polars_validation.py":
         pytest.importorskip("polars")
+    if name == "sklearn_pipeline.py":
+        pytest.importorskip("pandas")
+        pytest.importorskip("sklearn")
     result = subprocess.run([sys.executable, str(EXAMPLES / name)], capture_output=True, text=True, encoding="utf-8", timeout=300, check=False)
     assert result.returncode == 0, result.stderr[-2000:]
     for fragment in EXPECTED[name]:

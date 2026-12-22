@@ -8,6 +8,7 @@ from veripattern.inference.discovery import (
     discover,
     discover_column,
 )
+from veripattern.inference.learner import PatternLearner
 from veripattern.inference.regex import InferredRegex, RegexAlternative, infer_regex
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "DiscoveryProfile",
     "InferredRegex",
     "PatternCandidate",
+    "PatternLearner",
     "RegexAlternative",
     "discover",
     "discover_column",

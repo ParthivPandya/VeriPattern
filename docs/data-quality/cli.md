@@ -12,7 +12,8 @@ New data-quality commands are available at the top level and, for the four names
 | `veripattern llm-check SOURCE --format chat [--max-tokens N] [--split name=path] [--require-metadata license]` | LLM dataset checks |
 | `veripattern repair SOURCE [--dry-run \| --apply --approve OP... --by NAME -o OUT] [--plan PLAN.json]` | repair suggestions |
 | `veripattern patterns list\|describe NAME` | semantic pattern registry |
-| `veripattern contract infer\|approve\|validate\|diff\|json-schema` | contracts |
+| `veripattern contract infer\|approve\|validate\|diff\|json-schema` | contracts (`validate` and `dq validate` accept `--require-approved` to fail while proposals remain unapproved) |
+| `veripattern diff OLD NEW [--key COL]... [--fail-on-breaking] [--sample N] [--no-patterns]` | dataset diff: rows added/removed/modified, columns, formats, breaking changes ([diff](diff.md)) |
 | `veripattern dq discover\|profile\|validate\|compare\|...` | data-quality versions of `discover`, `profile`, `validate`, `compare` (legacy commands of the same name are unchanged) |
 
 Common options: `-o/--output`, `-f/--format text|json|html|markdown`, `--fail-on {info,warning,error,critical}` (or drift severity), `--config FILE` (JSON; YAML with PyYAML) with precedence *command line > config file > defaults*, `--sample N`, `--include/--exclude COL`, `-q/--quiet`, `-v/--verbose` (tracebacks), `--no-color` (output is never coloured).

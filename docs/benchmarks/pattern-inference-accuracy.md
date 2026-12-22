@@ -48,7 +48,14 @@ The structured-dataset means are not directly comparable to the first report (17
 
 ## Known failure modes
 
-1. **Noise becomes alternatives (not fixed).** For `noisy_training` the balanced regex is `^(?:TKT-[0-9]{6}|[A-Za-z]{4}[0-9][A-Za-z]{7}|[0-9][A-Z][0-9][a-z][0-9])$`: the 5% junk in training became two extra alternatives. They did not hurt the score only because the evaluation's invalid values do not resemble that junk. Review inferred patterns, lower `max_alternatives`, and clean obvious junk before inference.
+1. **Noise becomes alternatives at small sample sizes (partly fixed).** Formats under 2 % beside a format covering 90 %+ are now set aside before generalising (`noise_floor`). Measured on `noisy_training` (5 % random junk in training, 5 seeds, balanced level), recall and false-positive rate stay 1.000 / 0.000 at every size, but the learned expression only becomes the clean `^TKT-[0-9]{6}$` from about 400 training values:
+
+    | Training values | 30 | 50 | 100 | 200 | 400 | 1000 |
+    |---|---|---|---|---|---|---|
+    | alternatives (mean) | 1.8 | 2.6 | 1.2 | 1.2 | 1.0 | 1.2 |
+    | seed-0 expression | `TKT` + 2 junk formats | `TKT` + 2 junk formats | `TKT-[0-9]{6}\|[A-Za-z]{4,8}[0-9][A-Za-z]{1,7}` | `TKT` + 1 widened junk format | `^TKT-[0-9]{6}$` | `^TKT-[0-9]{6}$` |
+
+    Below that, each junk format is itself over 2 % of the data (one example in 50 is exactly 2 %), so it is kept. One extreme value inside the dominant structure (for example a 15-digit number among 4-digit ones) can still widen a length range, and a legitimate rare format is set aside the same way. The 2 % and 90 % thresholds are heuristics.
 2. **Consistently shaped text is not declined.** Text whose words share one separator and a limited length range reduces to a describable shape (for example 2-9 words of 3-6 letters), so an expression is returned with 100% coverage of its examples. The decline rule only fires for text that cannot be described that way.
 3. **Merging over-generalises the character class.** Letters and digits that interleave without a stable literal become one alphanumeric segment, so `[a-z0-9]{4}` also accepts non-hex letters in a UUID group. The class is not narrowed to hexadecimal.
 4. **Rare legitimate formats** may be treated as noise at other sample sizes or levels (`rare_legit_format` was inferred correctly at 50 values here).

@@ -125,11 +125,11 @@ def compare_cmd(
     raise typer.Exit(code=EXIT_OK)
 
 
-def _run_validation(source: Path, contract_path: Path, *, strict: bool, include_inferred: bool, chunk_size: int | None, max_errors: int | None) -> Any:
+def _run_validation(source: Path, contract_path: Path, *, strict: bool, include_inferred: bool, chunk_size: int | None, max_errors: int | None, require_approved: bool = False) -> Any:
     contract = _contract(contract_path)
     if not source.exists():
         raise FileNotFoundError(f"File not found: {source}")
-    return contract.validate(source, strict=strict, include_inferred=include_inferred, chunk_size=chunk_size, max_issues=max_errors or 1000)
+    return contract.validate(source, strict=strict, include_inferred=include_inferred, chunk_size=chunk_size, max_issues=max_errors or 1000, require_approved=require_approved)
 
 
 @guarded
@@ -138,6 +138,7 @@ def validate_cmd(
     contract: Path = typer.Option(..., "--contract", help="Contract file (.yaml/.yml/.json)"),
     strict: bool = STRICT,
     include_inferred: bool = typer.Option(False, "--include-inferred", help="Also check unapproved inferred constraints (reported as warnings)."),
+    require_approved: bool = typer.Option(False, "--require-approved", help="Treat unapproved inferred constraints as an error (they are otherwise skipped with a warning)."),
     output: Path | None = OUTPUT,
     output_format: str | None = FORMAT,
     config: Path | None = CONFIG,
@@ -153,7 +154,7 @@ def validate_cmd(
     fmt = check_choice(_pick(output_format, cfg, "output_format", "text"), FORMATS, "output format")
     gate = check_choice(_pick(fail_on, cfg, "fail_on", "error"), SEVERITIES, "--fail-on")
     result = _run_validation(source, contract, strict=bool(_pick(strict or None, cfg, "strict", False)), include_inferred=include_inferred,
-                             chunk_size=_pick(chunk_size, cfg, "chunk_size", None), max_errors=_pick(max_errors, cfg, "max_errors", None))  # fmt: skip
+                             chunk_size=_pick(chunk_size, cfg, "chunk_size", None), max_errors=_pick(max_errors, cfg, "max_errors", None), require_approved=require_approved)  # fmt: skip
     emit(render(result, fmt), output)
     code = validation_exit(result, gate)
     if code:
@@ -417,7 +418,46 @@ def _write_table(table: Any, path: Path) -> None:
         raise ConfigurationError(f"Unsupported output extension {suffix!r}; use .csv, .tsv, .json or .jsonl.")
 
 
+@guarded
+def diff_cmd(
+    dataset_a: Path = typer.Argument(..., help="Older dataset (CSV, TSV, JSON, JSONL or Parquet)"),
+    dataset_b: Path = typer.Argument(..., help="Newer dataset"),
+    key: list[str] | None = typer.Option(None, "--key", help="Column that identifies a row (repeatable for a composite key); enables 'rows modified'"),
+    include: list[str] | None = INCLUDE,
+    exclude: list[str] | None = EXCLUDE,
+    sample: int | None = typer.Option(20_000, "--sample", help="Rows per side used to detect type and format changes (row counts always use every row)"),
+    no_patterns: bool = typer.Option(False, "--no-patterns", help="Skip format and type detection (faster)"),
+    fail_on_breaking: bool = typer.Option(False, "--fail-on-breaking", help="Exit 1 if any breaking change exists"),
+    output: Path | None = OUTPUT,
+    output_format: str | None = FORMAT,
+    quiet: bool = QUIET,
+    verbose: bool = VERBOSE,
+    no_color: bool = NO_COLOR,
+) -> None:
+    """Show what changed between two datasets: rows added/removed/modified, columns, formats, and breaking changes."""
+    from veripattern.diffing import diff
+
+    fmt = check_choice(output_format or "text", FORMATS, "output format")
+    ta, tb = _table(dataset_a), _table(dataset_b)
+    cols = None
+    if include or exclude:
+        names = select_columns(ta.columns, include, exclude)
+        cols = names
+    result = diff(ta, tb, key=key or None, columns=cols, sample=sample, patterns=not no_patterns)
+    if fmt == "json":
+        emit(result.to_json(), output)
+    elif fmt == "markdown":
+        emit(result.to_markdown(), output)
+    else:
+        emit(result.format(), output)
+    if fail_on_breaking and result.has_breaking:
+        _info(f"{len(result.breaking_changes)} breaking change(s) found")
+        raise typer.Exit(code=EXIT_FINDINGS)
+    raise typer.Exit(code=EXIT_OK)
+
+
 def extend_commands(commands: list[tuple[str, Callable[..., Any]]]) -> None:
+    commands.append(("diff", diff_cmd))
     commands.append(("repair", repair_cmd))
     commands.append(("fingerprint", fingerprint_cmd))
     commands.append(("report", report_cmd))

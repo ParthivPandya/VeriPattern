@@ -13,6 +13,8 @@ Derived from the master product-engineering brief. Status reflects the work perf
 | 6 | F13 repair, F14 natural-language rules | Done |
 | 7 | Docs, examples, benchmarks, packaging, README, release preparation | Done, except items listed in [PROGRESS](PROGRESS.md) under "Not done" |
 | 8 | Hardening from verification (session 2): regex-inference robustness and scalability on fragmented columns (F05) | Done; further hardening items in [PROGRESS](PROGRESS.md) "Next implementation task" |
+| 9 | Review follow-ups and new features (session 4): regex execution guard (F-M1), contract enforcement status (F-H2), noise handling (F-H1), F15 pattern learner, F17 dataset diff, F16 synthetic data, F18 scikit-learn step, F19 GitHub Action | Done and tested locally; F19 not run on a GitHub runner |
+| 10 | F20 browser-local playground | **Blocked** on maintainer decision D-14 (and D-04); design in [PLAYGROUND_DESIGN](PLAYGROUND_DESIGN.md) |
 
 ## Principles applied
 

@@ -49,8 +49,12 @@ def test_iso_and_phone_patterns_still_accept_valid_values(pattern: str, value: s
 # F05 ---------------------------------------------------------------------------------------------------------------
 def test_regex_inference_warns_when_placeholders_widen_the_main_format() -> None:
     values = [f"AB-{1000 + i % 9000}" for i in range(990)] + ["N/A"] * 5 + ["???"] * 5
+    # the review's mitigation (a warning) still applies when the new default of setting noise aside is switched off ...
+    legacy = vp.infer_regex(values, noise_floor=None)
+    assert any("minor format" in w for w in legacy.warnings)
+    # ... and by default the root cause is fixed: the placeholders no longer widen the dominant format (F-H1)
     res = vp.infer_regex(values)
-    assert any("minor format" in w for w in res.warnings)
+    assert res.regex == "^AB-[0-9]{4}$" and res.set_aside_count == 10
 
 
 # F07 ---------------------------------------------------------------------------------------------------------------

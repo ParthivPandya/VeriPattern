@@ -125,6 +125,27 @@ def _is_number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def _check_regex(problems: _Problems, where: str, value: Any) -> None:
+    """Contract regexes are untrusted input: reject invalid, over-long and backtracking-prone expressions at load time."""
+    from veripattern.quality.regex_safety import unsafe_regex_reason
+    from veripattern.quality.rules import MAX_PATTERN_LENGTH
+
+    if not isinstance(value, str):
+        problems.add(where, f"a regular expression must be a string, got {type(value).__name__}")
+        return
+    if len(value) > MAX_PATTERN_LENGTH:
+        problems.add(where, f"regular expression is {len(value)} characters; the limit is {MAX_PATTERN_LENGTH}")
+        return
+    try:
+        re.compile(value)
+    except re.error as exc:
+        problems.add(where, f"invalid regular expression: {exc}")
+        return
+    hazard = unsafe_regex_reason(value)
+    if hazard:
+        problems.add(where, f"unsafe regular expression: it {hazard}")
+
+
 def _check_constraints(loc: str, spec: Mapping[str, Any], problems: _Problems) -> None:
     for key, value in spec.items():
         here = f"{loc}.{key}"
@@ -138,10 +159,7 @@ def _check_constraints(loc: str, spec: Mapping[str, Any], problems: _Problems) -
             if not isinstance(value, str):
                 problems.add(here, f"{key} must be a string, got {type(value).__name__}")
             elif key == "pattern":
-                try:
-                    re.compile(value)
-                except re.error as exc:
-                    problems.add(here, f"invalid regular expression: {exc}")
+                _check_regex(problems, here, value)
             elif key == "semantic_type":
                 from veripattern.patterns import get_registry
 
@@ -152,10 +170,7 @@ def _check_constraints(loc: str, spec: Mapping[str, Any], problems: _Problems) -
                 problems.add(here, "patterns must be a non-empty list of regular expressions")
             else:
                 for i, p in enumerate(value):
-                    try:
-                        re.compile(p)
-                    except re.error as exc:
-                        problems.add(f"{here}[{i}]", f"invalid regular expression: {exc}")
+                    _check_regex(problems, f"{here}[{i}]", p)
         elif key in {"allowed", "forbidden"}:
             if not isinstance(value, list):
                 problems.add(here, f"{key} must be a list of values")

@@ -74,6 +74,29 @@ Growth before the fix was roughly 10x per doubling of rows. After the fix it is 
 
 A related, smaller cost: letters/digits unification needs a second (coarse) clustering pass. It now runs only when some format has a letter run directly next to a digit run. For a 6-format phone-number column (no letters) this halves `infer_regex` time at 100k rows (4.1 s with the check, 7.4 s without; one run each).
 
+## Dataset diff, synthetic generation and the sklearn step (measured in session 4)
+
+One run each on the same machine while other work was running, median of 3 for the diff; five columns (id, name, int, category, float), 100 % of rows keyed by `customer_id`, about 2 % of rows modified. Treat as order of magnitude.
+
+| `vp.diff` (both sides) | 1,000 rows | 10,000 | 100,000 |
+|---|---|---|---|
+| keyed, rows only (`patterns=False`) | 0.22 s | 2.2 s | 8.5 s |
+| keyed + type/format detection (sample 20,000) | 0.14 s | 1.5 s | 6.8 s |
+| unkeyed (multiset), rows only | 0.17 s | 1.4 s | 10.4 s |
+
+The "with patterns" rows are not slower than "rows only" because both include converting the input records to columns and the machine was noisy; do not read the difference as a speed-up from detection.
+
+`profile.generate`, three columns (a unique id, an email with 10,000 possible values, an int), with and without `reference=` (the copy check):
+
+| Rows | with reference | no reference |
+|---|---|---|
+| 10,000 | 1.1 s | 0.9 s |
+| 100,000 | 10.9 s | 5.7 s |
+
+Two defects were found and fixed while measuring: the first version took **66 s for 10,000 rows** because the regex sampler re-parsed the pattern for every value (now compiled once and cached), and a unique-looking column whose format has fewer possible values than rows retried 25 times per row (now it stops retrying once exhausted, and the report lists the repeats).
+
+`PatternValidator.transform` costs one `contract.validate` per batch, i.e. the validation throughput in the table above (roughly 5-10k rows per second).
+
 ## Not measured
 
 Competing frameworks (Great Expectations, Pandera, Pydantic, Soda, Deequ) were **not** benchmarked, so no speed-up or slow-down claim versus them is made. Multi-core scaling, GPU, Linux/macOS and Python 3.11-3.13 were not measured.

@@ -123,6 +123,8 @@ class InferredRegex:
     evidence: str = "insufficient"  # insufficient | limited | adequate (sample size only, not statistical confidence)
     level_used: str = "balanced"
     reason: str | None = None  # machine-readable cause when no expression is proposed, e.g. "unstructured"
+    set_aside_count: int = 0  # examples (with multiplicity) left out as likely noise; they are not matched by the expression
+    set_aside_examples: list[str] = field(default_factory=list)
     _py_regex: str | None = field(default=None, repr=False)
     _compiled: re.Pattern[str] | None = field(default=None, repr=False)
 
@@ -171,6 +173,7 @@ class InferredRegex:
             "anchored": self.anchored, "coverage": round(self.coverage, 6), "total": self.total, "matched": self.matched,
             "negatives_total": self.negatives_total, "negatives_matched": self.negatives_matched, "excluded": dict(self.excluded),
             "assumptions": list(self.assumptions), "warnings": list(self.warnings), "evidence": self.evidence,
+            "set_aside": {"count": self.set_aside_count, **({"examples": list(self.set_aside_examples)} if include_examples else {})},
             "alternatives": [
                 {"regex": a.regex, "support": a.support, "description": a.description,
                  "segments": [{k: v for k, v in s.items() if include_examples or k != "examples"} for s in a.segments],
@@ -281,7 +284,12 @@ def _alternative(cluster: _Cluster, level: str, dialect: str, named: bool, prefi
             name = f"{prefix}seg{group_no}"
             piece = (f"(?P<{name}>{piece})" if dialect == "python" else f"(?<{name}>{piece})")
         pieces.append((piece, pos.optional))
-        segments.append({"index": idx, "description": desc, "regex": piece, "optional": pos.optional, "examples": [t for t, _ in pos.texts.most_common(3)] if variable else []})
+        segments.append({
+            "index": idx, "description": desc, "regex": piece, "optional": pos.optional,
+            "examples": [t for t, _ in pos.texts.most_common(3)] if variable else [],
+            "kind": pos.kind.lower(), "min_length": min(pos.lengths), "max_length": max(pos.lengths), "classes": "".join(sorted(pos.classes)),
+            "separator": pos.char if pos.kind == PUNCT else None, "literal": next(iter(pos.texts)) if desc.startswith("literal ") else None,
+        })  # fmt: skip
     out: list[str] = []
     i = 0
     while i < len(pieces):
@@ -448,12 +456,42 @@ def _prepare(samples: Iterable[Any], max_samples: int, max_value_length: int) ->
     return weights, {k: v for k, v in excluded.items() if v}, warnings
 
 
-def _build(weights: Counter[str], level: str, dialect: str, anchored: bool, named: bool, max_alternatives: int) -> tuple[str | None, str | None, list[RegexAlternative], list[str], list[str], str]:
-    """Return (regex, python_regex, alternatives, assumptions, warnings, level_used)."""
+def _split_noise(clusters: list[_Cluster], total: int, floor: float) -> tuple[list[_Cluster], list[str]]:
+    """Set aside formats under a support floor when another format clearly dominates.
+
+    Without this, a few placeholders (``N/A``, ``unknown``, ``???``) form tiny formats that ``_merge_optional`` folds into the
+    dominant one, widening it until it accepts values nobody wrote. Returns the kept clusters and the set-aside example texts.
+    """
+    if len(clusters) < 2 or total == 0 or clusters[0].weight / total < _NOISE_DOMINANCE:
+        return clusters, []
+    rare = [c for c in clusters[1:] if c.weight / total < floor]
+    if not rare:
+        return clusters, []
+    drop = {id(c) for c in rare}
+    return [c for c in clusters if id(c) not in drop], [m for c in rare for m in c.members]
+
+
+_NOISE_DOMINANCE = 0.9  # a format must cover at least this share before rarer formats are treated as noise
+
+
+def _build(weights: Counter[str], level: str, dialect: str, anchored: bool, named: bool, max_alternatives: int, noise_floor: float | None = None) -> tuple[str | None, str | None, list[RegexAlternative], list[str], list[str], str, list[str]]:
+    """Return (regex, python_regex, alternatives, assumptions, warnings, level_used, set_aside_examples)."""
     coarse = level == "broad"
-    clusters = _merge_optional(_unify_alnum(_cluster(weights, True)) if coarse else _cluster(weights, False))
+    first = _cluster(weights, coarse)
+    aside: list[str] = []
+    if noise_floor is not None:
+        first, aside = _split_noise(first, sum(weights.values()), noise_floor)
+        if aside:
+            dropped = set(aside)
+            weights = Counter({t: w for t, w in weights.items() if t not in dropped})
+    clusters = _merge_optional(_unify_alnum(first) if coarse else first)
     used_level = level
     warnings: list[str] = []
+    if aside:
+        warnings.append(
+            f"{len(aside)} distinct example(s) in formats under {noise_floor:.0%} of the data were set aside before generalising, because one format dominates "
+            f"(at least {_NOISE_DOMINANCE:.0%}). They may be placeholders or errors and the expression does not match them; pass noise_floor=None to include them."
+        )
     if not coarse and len(clusters) > 1 and _has_interleaving(clusters) and (len(clusters) > max_alternatives or _literal_free(clusters, sum(weights.values()))):
         unified = _merge_optional(_unify_alnum(_cluster(weights, True)))
         if len(unified) < len(clusters):
@@ -467,7 +505,7 @@ def _build(weights: Counter[str], level: str, dialect: str, anchored: bool, name
         rest = sum(c.weight for c in clusters[max_alternatives:])
         warnings.append(f"{len(clusters) - max_alternatives} minor format(s) covering {rest} example(s) were left out; raise max_alternatives to include them.")
     if not kept:
-        return None, None, [], [], warnings, used_level
+        return None, None, [], [], warnings, used_level, aside
     alts: list[RegexAlternative] = []
     py_parts: list[str] = []
     out_parts: list[str] = []
@@ -490,7 +528,7 @@ def _build(weights: Counter[str], level: str, dialect: str, anchored: bool, name
         core = parts[0] if len(parts) == 1 else "(?:" + "|".join(parts) + ")"
         return f"^{core}$" if anchored else core
 
-    return join(out_parts), join(py_parts), alts_sorted, assumptions, warnings, used_level
+    return join(out_parts), join(py_parts), alts_sorted, assumptions, warnings, used_level, aside
 
 
 def infer_regex(
@@ -507,6 +545,7 @@ def infer_regex(
     max_regex_length: int = 2000,
     min_samples: int = 5,
     exact_enumeration: bool = False,
+    noise_floor: float | None = 0.02,
 ) -> InferredRegex:
     """Infer a readable full-match regular expression from example strings.
 
@@ -515,6 +554,12 @@ def infer_regex(
     ``negatives`` are strings the expression must not match. The result reports coverage, matched negatives,
     assumptions and warnings; it never claims statistical confidence. ``exact_enumeration=True`` explicitly requests an
     alternation of the (distinct) examples instead of a generalised pattern.
+
+    ``noise_floor`` (default 2 %) sets aside formats that each cover less than that share of the examples when a single
+    format covers at least 90 %: placeholders such as ``N/A`` or ``unknown`` would otherwise widen the main format. Set-aside
+    values are not matched (the result is then ``partial``) and are listed in ``set_aside_examples``. ``None`` disables this.
+    A rare but legitimate format is set aside the same way, and a few odd values *inside* the dominant format's structure
+    (for example one very long number) can still widen its length range.
     """
     if level not in LEVELS:
         raise ConfigurationError(f"level must be one of {LEVELS}, got {level!r}.")
@@ -522,6 +567,8 @@ def infer_regex(
         raise ConfigurationError(f"dialect must be one of {DIALECTS}, got {dialect!r}.")
     if max_alternatives < 1:
         raise ConfigurationError("max_alternatives must be at least 1.")
+    if noise_floor is not None and not 0 <= noise_floor <= 0.5:
+        raise ConfigurationError("noise_floor must be between 0 and 0.5, or None to disable it.")
     weights, excluded, warnings = _prepare(samples, max_samples, max_value_length)
     total = sum(weights.values())
     neg_list = [n for n in (negatives or []) if isinstance(n, str)]
@@ -548,12 +595,14 @@ def infer_regex(
     tried = [level] if level == "conservative" else [level, "conservative"]
     result: InferredRegex | None = None
     for attempt in tried:
-        regex, py_regex, alts, assumptions, build_warnings, used = _build(weights, attempt, dialect, anchored, named_groups, max_alternatives)
+        regex, py_regex, alts, assumptions, build_warnings, used, aside = _build(weights, attempt, dialect, anchored, named_groups, max_alternatives, noise_floor)
         if regex is not None and len(regex) > max_regex_length:
             warnings.append(f"The inferred expression exceeded {max_regex_length} characters and was discarded.")
             regex = py_regex = None
         res = InferredRegex(regex, "inconclusive", False, alternatives=alts, total=total, matched=0, unmatched_examples=[], assumptions=assumptions, warnings=[*warnings, *build_warnings], level_used=used, **base)
         res._py_regex = py_regex
+        res.set_aside_count = sum(weights[t] for t in aside)
+        res.set_aside_examples = aside[:5]
         if py_regex is not None:
             compiled = re.compile(py_regex)
             res._compiled = compiled

@@ -37,6 +37,7 @@ class DiscoveryConfig:
     max_examples: int = 3
     max_value_length: int = 256
     alternatives: bool = True
+    noise_floor: float | None = 0.02  # see infer_regex: rare formats beside a dominant one are reported as unclassified
 
     def __post_init__(self) -> None:
         if self.level not in LEVELS:
@@ -191,6 +192,15 @@ class DiscoveryProfile:
 
         return contract_from_discovery(self, dataset=dataset, include_candidates=include_candidates)
 
+    def generate(self, rows: int, *, seed: int = 0, reference: Any = None, avoid_originals: bool = True, columns: list[str] | None = None) -> Any:
+        """Generate synthetic records from the discovered formats. Not a privacy guarantee; see :mod:`veripattern.synthesis`.
+
+        Pass the original data as ``reference`` to check (and avoid) exact copies of original rows.
+        """
+        from veripattern.synthesis.generate import generate_from_profile
+
+        return generate_from_profile(self, rows, seed=seed, reference=reference, avoid_originals=avoid_originals, columns=columns)
+
 
 # discovery -----------------------------------------------------------------------------------------------------------------
 def _role(share: float) -> str:
@@ -294,7 +304,7 @@ def discover_column(name: str, values: list[Any], config: DiscoveryConfig | None
     unclassified_examples: list[str] = []
     semantic: list[dict[str, Any]] = []
     if texts:
-        res = infer_regex(texts, level=cfg.level, max_alternatives=cfg.max_patterns, max_value_length=cfg.max_value_length, min_samples=cfg.min_samples)
+        res = infer_regex(texts, level=cfg.level, max_alternatives=cfg.max_patterns, max_value_length=cfg.max_value_length, min_samples=cfg.min_samples, noise_floor=cfg.noise_floor)
         total = res.total
         for alt in res.alternatives:
             share = alt.support / total if total else 0.0
@@ -333,7 +343,7 @@ def _level_alternatives(texts: list[str], cfg: DiscoveryConfig, current: str) ->
     for level in LEVELS:
         if level == cfg.level:
             continue
-        other = infer_regex(texts, level=level, max_alternatives=1, max_value_length=cfg.max_value_length)
+        other = infer_regex(texts, level=level, max_alternatives=1, max_value_length=cfg.max_value_length, noise_floor=cfg.noise_floor)
         if other.regex and other.regex != current:
             out.append({"level": level, "regex": other.regex})
     return out

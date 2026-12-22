@@ -29,7 +29,24 @@ Obligations (all verified by the existing 173 baseline tests still passing plus 
 
 ## Deprecations
 
-None. There are no breaking changes in this work.
+None.
+
+## Behaviour changes after 0.13.0 (session 4, unreleased)
+
+No name was removed or renamed, but the following existing behaviours changed. They correct wrong or unsafe results; maintainers should read them before releasing.
+
+| Change | Before | After | Where |
+|---|---|---|---|
+| Regex execution guard | Contract files passed *pre-compiled* regexes to the engine, which skipped the length limit and the nested-quantifier check entirely; repeated ambiguous alternation `(a\|aa)+` was never rejected | the same checks apply to string and compiled patterns and to contract/NL-rule loading; unsafe patterns raise `ConfigurationError` / `ContractError` (a contract that used one will now fail to load) | `quality/regex_safety.py`, `quality/rules.py`, `contract/io.py`, `nlrules/rules.py` |
+| `infer_regex` noise handling | rare formats merged into the dominant one (widening it) | formats under `noise_floor` (2 %) beside a 90 %+ format are set aside: status `partial` instead of `inferred`, new `set_aside_*` fields; `noise_floor=None` restores the old behaviour. `DiscoveryConfig` gained `noise_floor`; fingerprints pass `None` | `inference/regex.py`, `inference/discovery.py`, `fingerprinting/fingerprint.py` |
+| `infer_regex` segment dicts | `index, description, regex, optional, examples` | additionally `kind, min_length, max_length, classes, separator, literal` | `inference/regex.py` |
+| `InferredRegex.to_dict()` | no `set_aside` key | adds `set_aside` (count, and examples only with `include_examples`) | `inference/regex.py` |
+| `ValidationResult` | no enforcement status | new `status`, `fully_enforced`, `unenforced_constraints`; `to_dict()` gains `status`, `summary` gains `unenforced_constraints`; `valid` is unchanged | `quality/results.py` |
+| `Contract.validate` | - | new keyword `require_approved` (default False, behaviour unchanged unless set) | `contract/model.py` |
+| `veripattern dq validate` / `contract validate` | - | new flag `--require-approved` | `cli/quality_ext.py` |
+| Package metadata | description, no keywords | new description, `keywords`, two Trove classifiers | `pyproject.toml` |
+
+New public API in this session (all additive): `vp.PatternLearner` (F15), `vp.diff` / `DatasetDiff` and `veripattern diff` (F17), `DiscoveryProfile.generate` / `SyntheticData` (F16), `veripattern.integrations.PatternValidator` (F18), the composite action `.github/actions/veripattern-data-quality` (F19).
 
 ## Optional dependency declarations (pyproject)
 

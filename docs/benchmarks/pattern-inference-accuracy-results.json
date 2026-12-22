@@ -18,7 +18,7 @@
   "regex_length": 14.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.6210999999893829,
+  "median_ms": 1.7545000009704381,
   "example_regex": "^CUS-[0-9]{6}$",
   "expectation": "structured"
  },
@@ -41,7 +41,7 @@
   "regex_length": 23.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.0765000042738393,
+  "median_ms": 2.372899994952604,
   "example_regex": "^INV-[0-9]{4}-[0-9]{4}$",
   "expectation": "structured"
  },
@@ -64,7 +64,7 @@
   "regex_length": 42.0,
   "alternatives": 2.0,
   "readability": 1.0,
-  "median_ms": 0.8398000063607469,
+  "median_ms": 2.583800000138581,
   "example_regex": "^(?:ORD-[0-9]{4}-[0-9]{6}|ORDER-[0-9]{8})$",
   "expectation": "structured"
  },
@@ -87,7 +87,7 @@
   "regex_length": 30.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.9227999980794266,
+  "median_ms": 2.0308000093791634,
   "example_regex": "^[A-Z]{3}-[0-9]{4}(?:-[A-Z])?$",
   "expectation": "structured"
  },
@@ -110,7 +110,7 @@
   "regex_length": 28.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.3047000102233142,
+  "median_ms": 2.1933999960310757,
   "example_regex": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
   "expectation": "structured"
  },
@@ -133,7 +133,7 @@
   "regex_length": 59.0,
   "alternatives": 2.0,
   "readability": 1.0,
-  "median_ms": 1.2410999916028231,
+  "median_ms": 2.233499981230125,
   "example_regex": "^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}/[0-9]{2}/[0-9]{4})$",
   "expectation": "structured"
  },
@@ -156,7 +156,7 @@
   "regex_length": 10.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.6987000087974593,
+  "median_ms": 1.0427999950479716,
   "example_regex": "^[0-9]{6}$",
   "expectation": "structured"
  },
@@ -179,7 +179,7 @@
   "regex_length": 20.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.2055000115651637,
+  "median_ms": 1.5122999902814627,
   "example_regex": "^[A-Z]{2}[0-9]{3,6}$",
   "expectation": "structured"
  },
@@ -202,7 +202,7 @@
   "regex_length": 22.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.0795999987749383,
+  "median_ms": 1.8248000124003738,
   "example_regex": "^[a-z]{3}-{2}[a-z]{4}$",
   "expectation": "structured"
  },
@@ -225,7 +225,7 @@
   "regex_length": 13.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.16379999963101,
+  "median_ms": 1.7007999995257705,
   "example_regex": "^\u0418\u0414-[0-9]{5}$",
   "expectation": "structured"
  },
@@ -248,7 +248,7 @@
   "regex_length": 24.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.2575000000651926,
+  "median_ms": 1.8594000139273703,
   "example_regex": "^[^\\W\\d_]{2,8}-[0-9]{4}$",
   "expectation": "structured"
  },
@@ -271,7 +271,7 @@
   "regex_length": 36.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.0360000014770776,
+  "median_ms": 2.2567000123672187,
   "example_regex": "^[0-9]{3}-[0-9]{4}(?: x[0-9]{1,3})?$",
   "expectation": "structured"
  },
@@ -294,7 +294,7 @@
   "regex_length": 21.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.1945000005653128,
+  "median_ms": 2.0260000019334257,
   "example_regex": "^ACC-[0-9]{8}(?:-R)?$",
   "expectation": "structured"
  },
@@ -317,7 +317,7 @@
   "regex_length": 63.0,
   "alternatives": 2.6,
   "readability": 0.8458428680396644,
-  "median_ms": 1.3585999986389652,
+  "median_ms": 2.658699988387525,
   "example_regex": "^(?:TKT-[0-9]{6}|[A-Za-z]{4}[0-9][A-Za-z]{7}|[0-9][A-Z][0-9][a-z][0-9])$",
   "expectation": "structured"
  },
@@ -340,7 +340,7 @@
   "regex_length": 14.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.1394000030122697,
+  "median_ms": 1.4750999980606139,
   "example_regex": "^EMP-[0-9]{5}$",
   "expectation": "structured"
  },
@@ -363,7 +363,7 @@
   "regex_length": 22.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.7192000048235059,
+  "median_ms": 1.9133999885525554,
   "example_regex": "^(?:usr|USR)_[0-9]{4}$",
   "expectation": "structured"
  },
@@ -386,7 +386,7 @@
   "regex_length": 62.0,
   "alternatives": 1.0,
   "readability": 0.967741935483871,
-  "median_ms": 12.318699999013916,
+  "median_ms": 30.262899992521852,
   "example_regex": "^[a-z0-9]{8}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{12}$",
   "expectation": "structured"
  },
@@ -409,7 +409,7 @@
   "regex_length": 19.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 2.0234999974491075,
+  "median_ms": 4.132899979595095,
   "example_regex": "^[A-Za-z0-9]{4,12}$",
   "expectation": "class_only"
  },
@@ -432,7 +432,7 @@
   "regex_length": 0.0,
   "alternatives": 0.0,
   "readability": 1.0,
-  "median_ms": 5.018600000767037,
+  "median_ms": 9.580499987350777,
   "example_regex": "",
   "expectation": "unstructured"
  },
@@ -455,7 +455,7 @@
   "regex_length": 14.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.8786999969743192,
+  "median_ms": 1.3905999949201941,
   "example_regex": "^CUS-[0-9]{6}$",
   "expectation": "structured"
  },
@@ -478,7 +478,7 @@
   "regex_length": 23.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.8671999967191368,
+  "median_ms": 1.7398000054527074,
   "example_regex": "^INV-[0-9]{4}-[0-9]{4}$",
   "expectation": "structured"
  },
@@ -501,7 +501,7 @@
   "regex_length": 42.0,
   "alternatives": 2.0,
   "readability": 1.0,
-  "median_ms": 1.4516999945044518,
+  "median_ms": 1.8733000033535063,
   "example_regex": "^(?:ORD-[0-9]{4}-[0-9]{6}|ORDER-[0-9]{8})$",
   "expectation": "structured"
  },
@@ -524,7 +524,7 @@
   "regex_length": 30.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.7443999929819256,
+  "median_ms": 1.8211999849881977,
   "example_regex": "^[A-Z]{3}-[0-9]{4}(?:-[A-Z])?$",
   "expectation": "structured"
  },
@@ -547,7 +547,7 @@
   "regex_length": 28.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.6881000008434057,
+  "median_ms": 1.2080000014975667,
   "example_regex": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
   "expectation": "structured"
  },
@@ -570,7 +570,7 @@
   "regex_length": 59.0,
   "alternatives": 2.0,
   "readability": 1.0,
-  "median_ms": 1.4934000064386055,
+  "median_ms": 1.8777000077534467,
   "example_regex": "^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}/[0-9]{2}/[0-9]{4})$",
   "expectation": "structured"
  },
@@ -593,7 +593,7 @@
   "regex_length": 10.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.47759999870322645,
+  "median_ms": 0.8122000144794583,
   "example_regex": "^[0-9]{6}$",
   "expectation": "structured"
  },
@@ -616,7 +616,7 @@
   "regex_length": 20.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.4825000069104135,
+  "median_ms": 0.7505999819841236,
   "example_regex": "^[A-Z]{2}[0-9]{3,6}$",
   "expectation": "structured"
  },
@@ -639,7 +639,7 @@
   "regex_length": 22.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.7744000031379983,
+  "median_ms": 1.1632000096142292,
   "example_regex": "^[a-z]{3}-{2}[a-z]{4}$",
   "expectation": "structured"
  },
@@ -662,7 +662,7 @@
   "regex_length": 13.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.0648000024957582,
+  "median_ms": 1.0126999986823648,
   "example_regex": "^\u0418\u0414-[0-9]{5}$",
   "expectation": "structured"
  },
@@ -685,7 +685,7 @@
   "regex_length": 24.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.8388999995077029,
+  "median_ms": 1.3876000011805445,
   "example_regex": "^[^\\W\\d_]{2,8}-[0-9]{4}$",
   "expectation": "structured"
  },
@@ -708,7 +708,7 @@
   "regex_length": 36.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.9021999867400154,
+  "median_ms": 1.6359000001102686,
   "example_regex": "^[0-9]{3}-[0-9]{4}(?: x[0-9]{1,3})?$",
   "expectation": "structured"
  },
@@ -731,7 +731,7 @@
   "regex_length": 21.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.6903000030433759,
+  "median_ms": 1.4042000111658126,
   "example_regex": "^ACC-[0-9]{8}(?:-R)?$",
   "expectation": "structured"
  },
@@ -754,7 +754,7 @@
   "regex_length": 63.0,
   "alternatives": 2.6,
   "readability": 0.8458428680396644,
-  "median_ms": 1.3824000052409247,
+  "median_ms": 1.448700000764802,
   "example_regex": "^(?:TKT-[0-9]{6}|[A-Za-z]{4}[0-9][A-Za-z]{7}|[0-9][A-Z][0-9][a-z][0-9])$",
   "expectation": "structured"
  },
@@ -777,7 +777,7 @@
   "regex_length": 14.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.6140000041341409,
+  "median_ms": 1.1989999911747873,
   "example_regex": "^EMP-[0-9]{5}$",
   "expectation": "structured"
  },
@@ -800,7 +800,7 @@
   "regex_length": 22.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.9414999949513003,
+  "median_ms": 1.3992000021971762,
   "example_regex": "^(?:usr|USR)_[0-9]{4}$",
   "expectation": "structured"
  },
@@ -823,7 +823,7 @@
   "regex_length": 62.0,
   "alternatives": 1.0,
   "readability": 0.967741935483871,
-  "median_ms": 12.328299999353476,
+  "median_ms": 20.885200006887317,
   "example_regex": "^[a-z0-9]{8}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{12}$",
   "expectation": "structured"
  },
@@ -846,7 +846,7 @@
   "regex_length": 19.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 2.1747999999206513,
+  "median_ms": 3.4736999950837344,
   "example_regex": "^[A-Za-z0-9]{4,12}$",
   "expectation": "class_only"
  },
@@ -869,7 +869,7 @@
   "regex_length": 0.0,
   "alternatives": 0.0,
   "readability": 1.0,
-  "median_ms": 3.2279000006383285,
+  "median_ms": 5.880799988517538,
   "example_regex": "",
   "expectation": "unstructured"
  },
@@ -892,7 +892,7 @@
   "regex_length": 19.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.9023999882629141,
+  "median_ms": 1.3513999874703586,
   "example_regex": "^[A-Z]{3}-[0-9]{6}$",
   "expectation": "structured"
  },
@@ -915,7 +915,7 @@
   "regex_length": 28.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.1383999953977764,
+  "median_ms": 1.3704000157304108,
   "example_regex": "^[A-Z]{3}-[0-9]{4}-[0-9]{4}$",
   "expectation": "structured"
  },
@@ -938,7 +938,7 @@
   "regex_length": 50.0,
   "alternatives": 2.0,
   "readability": 1.0,
-  "median_ms": 1.3839999883202836,
+  "median_ms": 2.0220000005792826,
   "example_regex": "^(?:[A-Z]{3}-[0-9]{4}-[0-9]{6}|[A-Z]{5}-[0-9]{8})$",
   "expectation": "structured"
  },
@@ -961,7 +961,7 @@
   "regex_length": 30.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.0246000019833446,
+  "median_ms": 1.2058000138495117,
   "example_regex": "^[A-Z]{3}-[0-9]{4}(?:-[A-Z])?$",
   "expectation": "structured"
  },
@@ -984,7 +984,7 @@
   "regex_length": 28.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.43940000270959,
+  "median_ms": 1.2650999997276813,
   "example_regex": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
   "expectation": "structured"
  },
@@ -1007,7 +1007,7 @@
   "regex_length": 59.0,
   "alternatives": 2.0,
   "readability": 1.0,
-  "median_ms": 0.8563999872421846,
+  "median_ms": 1.206599990837276,
   "example_regex": "^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}/[0-9]{2}/[0-9]{4})$",
   "expectation": "structured"
  },
@@ -1030,7 +1030,7 @@
   "regex_length": 10.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.3913000109605491,
+  "median_ms": 0.7966000121086836,
   "example_regex": "^[0-9]{6}$",
   "expectation": "structured"
  },
@@ -1053,7 +1053,7 @@
   "regex_length": 14.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 0.6001999863656238,
+  "median_ms": 0.8649000083096325,
   "example_regex": "^[A-Z0-9]{5,}$",
   "expectation": "structured"
  },
@@ -1076,7 +1076,7 @@
   "regex_length": 22.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.360300011583604,
+  "median_ms": 0.9238999919034541,
   "example_regex": "^[a-z]{3}-{2}[a-z]{4}$",
   "expectation": "structured"
  },
@@ -1099,7 +1099,7 @@
   "regex_length": 22.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.355199987301603,
+  "median_ms": 1.1661000025924295,
   "example_regex": "^[^\\W\\d_]{2}-[0-9]{5}$",
   "expectation": "structured"
  },
@@ -1122,7 +1122,7 @@
   "regex_length": 23.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.4357000036397949,
+  "median_ms": 1.237500022398308,
   "example_regex": "^[^\\W\\d_]{2,}-[0-9]{4}$",
   "expectation": "structured"
  },
@@ -1145,7 +1145,7 @@
   "regex_length": 37.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.8757000070763752,
+  "median_ms": 1.6321000002790242,
   "example_regex": "^[0-9]{3}-[0-9]{4}(?: [a-z0-9]{2,})?$",
   "expectation": "structured"
  },
@@ -1168,7 +1168,7 @@
   "regex_length": 30.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.408700001775287,
+  "median_ms": 1.6974000027403235,
   "example_regex": "^[A-Z]{3}-[0-9]{8}(?:-[A-Z])?$",
   "expectation": "structured"
  },
@@ -1191,7 +1191,7 @@
   "regex_length": 36.0,
   "alternatives": 1.8,
   "readability": 1.0,
-  "median_ms": 1.3991000014357269,
+  "median_ms": 1.7069000168703496,
   "example_regex": "^(?:[A-Z]{3}-[0-9]{6}|[A-Za-z0-9]{5,})$",
   "expectation": "structured"
  },
@@ -1214,7 +1214,7 @@
   "regex_length": 19.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.0553000029176474,
+  "median_ms": 0.9818999969866127,
   "example_regex": "^[A-Z]{3}-[0-9]{5}$",
   "expectation": "structured"
  },
@@ -1237,7 +1237,7 @@
   "regex_length": 22.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.1190999939572066,
+  "median_ms": 1.0377999860793352,
   "example_regex": "^[A-Za-z]{3}_[0-9]{4}$",
   "expectation": "structured"
  },
@@ -1260,7 +1260,7 @@
   "regex_length": 62.0,
   "alternatives": 1.0,
   "readability": 0.967741935483871,
-  "median_ms": 5.195499994442798,
+  "median_ms": 5.887200008146465,
   "example_regex": "^[a-z0-9]{8}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{12}$",
   "expectation": "structured"
  },
@@ -1283,7 +1283,7 @@
   "regex_length": 17.0,
   "alternatives": 1.0,
   "readability": 1.0,
-  "median_ms": 1.017999995383434,
+  "median_ms": 1.5301000094041228,
   "example_regex": "^[A-Za-z0-9]{4,}$",
   "expectation": "class_only"
  },
@@ -1306,7 +1306,7 @@
   "regex_length": 0.0,
   "alternatives": 0.0,
   "readability": 1.0,
-  "median_ms": 7.052899993141182,
+  "median_ms": 4.723499994724989,
   "example_regex": "",
   "expectation": "unstructured"
  }

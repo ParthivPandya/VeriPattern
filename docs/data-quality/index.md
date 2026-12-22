@@ -11,6 +11,11 @@ VeriPattern's data-quality layer (added in 0.13.0) lets you:
 | Discover formats and infer regexes | `vp.discover`, `vp.infer_regex` | [Discovery & regex](discovery.md) |
 | Profile data quality | `vp.profile` | [Profiling & reports](profiling.md) |
 | Read data from many sources | `Table`, adapters | [Adapters](adapters.md) |
+| Learn a pattern and explain it in plain English | `vp.PatternLearner` | [Pattern learner](learner.md) |
+| See what changed between two dataset versions | `vp.diff` | [Dataset diff](diff.md) |
+| Generate test data from discovered patterns | `profile.generate(...)` | [Synthetic data](synthetic-data.md) |
+| Guard a scikit-learn pipeline | `PatternValidator` | [scikit-learn](sklearn.md) |
+| Run it in CI | the composite GitHub Action | [GitHub Action](github-action.md) |
 | Detect schema/format/distribution drift | `vp.learn`, `vp.fingerprint`, `.compare` | [Fingerprints & drift](drift.md) |
 | Generate and enforce data contracts | `vp.contract` | [Contracts](contracts.md) |
 | Check ML datasets and splits | `vp.ml` | [ML readiness](ml.md) |

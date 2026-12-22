@@ -2,11 +2,11 @@
 
 Status values: ACCEPTED (made by the implementing agent within the brief's rules), PROPOSED (needs maintainer approval), OPEN.
 
-## D-01 Positioning of the package (PROPOSED - maintainer approval required)
+## D-01 Positioning of the package (DECIDED by the maintainer, 2026-12-22)
 
-The brief frames VeriPattern as a data-quality/pattern-validation library; the repository is an ML verification/leakage-audit product. The new data-quality layer was added **additively**. Whether
-README/PyPI description should lead with data quality, or keep the ML-verification story and present data quality as a second capability, is not decided. The README currently adds a section but keeps the
-original positioning.
+The brief frames VeriPattern as a data-quality/pattern-validation library; the repository was an ML verification/leakage-audit product, and the data-quality layer was added **additively**.
+
+**Decision (maintainer request):** lead with data quality, using the line "Learn the structure of your data, generate validation rules automatically, and detect unexpected changes before they break your AI and data pipelines." The README, `docs/index.md`, the `pyproject.toml` description and the MkDocs site description now lead with it; the ML-leakage audit and verified AutoML are kept in full as "Part 2" of the README and are described as an existing capability, not removed. The layer is labelled Beta with its known limits (independent review) directly under the headline, because the headline describes capabilities that have been verified only on one OS/Python version and synthetic data. Code, APIs and CLI are unchanged by this decision. Open follow-up: the PyPI classifiers/keywords and the project description on GitHub were not changed.
 
 ## D-02 New names that avoid collisions (ACCEPTED)
 
@@ -69,3 +69,23 @@ Only Python 3.14.3 was available. Run the CI matrix before release.
 2. **Decline.** If the expression is `partial`, its largest alternative covers under 50 % of the examples and the expression describes under 75 % of them, the result is `inconclusive` with `reason="unstructured"` and no regex. `max_alternatives` can be raised to force an expression.
 
 The 50 % / 75 % thresholds were set from the synthetic evaluation datasets, not from real data; they are module constants (`_DOMINANT_SHARE`, `_MIN_EXPLAINED`) and not yet user-configurable. The merged class is not narrowed (UUID groups become `[a-z0-9]`). Needs maintainer review: whether to expose the thresholds as parameters, and whether declining by default is the desired behaviour for the CLI (`veripattern regex` exits 1 on a decline).
+
+## D-14 Browser-local playground approach (OPEN - blocked, maintainer decision needed)
+
+F20 cannot be built without choosing how the engine runs in the browser: Pyodide (the real package; blocked by D-04 because importing the data-quality layer loads numpy, pandas, scipy, scikit-learn, networkx, pydantic and jsonschema), a JavaScript port (a second implementation of every heuristic), or a localhost server (works, but is not browser-local). Nothing was built. See [PLAYGROUND_DESIGN.md](PLAYGROUND_DESIGN.md). Recommended: decide D-04 first.
+
+## D-15 Contract result semantics (ACCEPTED as additive; default behaviour is OPEN)
+
+The review asked for a tri-state so a contract with unapproved proposals cannot look fully checked. Implemented additively: `ValidationResult.status` (`invalid` / `valid` / `valid_with_unenforced_constraints`), `fully_enforced`, `unenforced_constraints`, and an opt-in `require_approved=True` / `--require-approved` that turns the condition into an error. `valid` and the CLI exit code are **unchanged by default**, because changing them would break existing callers. Open question for the maintainer: should `require_approved` become the default (a breaking change, best done with a deprecation period)?
+
+## D-16 Regex execution guard (ACCEPTED, heuristic, not a proof)
+
+Contract patterns reached the engine pre-compiled and skipped every pattern check. All checks are now one function (`quality/regex_safety.unsafe_regex_reason`) applied to string patterns, compiled patterns, contract loading and NL rules. It rejects nested quantifiers and repeated ambiguous alternation, decided from Python's own parse tree (so escapes and classes do not fool it) and verified against measured timings: `(a|a)+` takes 16.8 s at 26 repetitions and is rejected, while `(?:ORD|ORDER)+`, which Python factors into `ORD(?:|ER)`, is linear and accepted. It relies on the private `re._parser` module and falls back to "not flagged" if that changes. Python's `re` has no timeout, so this does not make untrusted patterns safe. A bounded-execution strategy (the `re2` bindings as an extra, or matching in a worker with a time budget) remains the real fix and needs a dependency decision.
+
+## D-17 Noise floor in regex inference (ACCEPTED, thresholds are heuristics)
+
+Extends D-13. `infer_regex(noise_floor=0.02)` sets aside formats under 2 % of the examples when one format covers at least 90 %, before merging, instead of letting them widen the dominant format (review item F-H1). Behaviour change: such inputs now return `partial` instead of `inferred`. Fingerprints deliberately pass `noise_floor=None` because they record every observed format. Measured: on 5 % random junk the floor only takes effect from about 400 training values (see the accuracy report). The 2 % / 90 % values are not tuned on real data and are parameters (`noise_floor`) but the 90 % dominance is a module constant.
+
+## D-18 PatternValidator learns structure only by default (ACCEPTED)
+
+`PatternValidator(learn=True, approve_by=...)` approves learned types, null behaviour and formats, and skips observed ranges, allowed sets and uniqueness unless `learn_ranges` / `learn_allowed` are set. Reason (measured): enforcing learned min/max bounds made every fold of a 3-fold cross-validation fail. Learning requires a named approver, recorded in the contract's approvals, so inference is still never enforced implicitly.

@@ -29,18 +29,22 @@
   - Stable exported JSON Schemas (`schemas/`), `migrate_evidence_envelope()` + `check_schema_compatibility()`, `docs/COMPATIBILITY_POLICY.md`, `docs/EXTERNAL_REVIEW_PACKAGE.md`, and maintainer onboarding ladder (`docs/MAINTAINERS.md`).
   - *Externally gated before tagging `1.0.0`:* independent external scientific & security reviewer sign-off, onboarding additional active maintainers, external challenge/replication submissions, and PyPI Trusted Publishing.
 
-## Data-quality layer (unreleased 0.13 line)
+## Data-quality layer (0.13.0 released as Beta; later work unreleased)
 
-Implemented, locally tested, not yet released: pattern/rule validation, semantic pattern registry (39 built-ins), regex inference and discovery, profiling, dataset fingerprints and drift, data contracts (inferred vs approved), ML-readiness and LLM-dataset checks, repair suggestions, natural-language rules and the matching CLI. Status per feature: [FEATURE_MATRIX](development/FEATURE_MATRIX.md).
+Released in 0.13.0 and implemented since, all locally tested and none verified beyond Windows / Python 3.14: pattern/rule validation, semantic pattern registry (39 built-ins), regex inference and discovery, profiling, dataset fingerprints and drift, data contracts (inferred vs approved), ML-readiness and LLM-dataset checks, repair suggestions, natural-language rules and the matching CLI. Unreleased since 0.13.0: pattern learner (F15), dataset diff (F17), synthetic data (F16), scikit-learn step (F18), a GitHub Action (F19, not run on a runner), a regex execution guard, a contract enforcement status and noise handling in inference. Status per feature: [FEATURE_MATRIX](development/FEATURE_MATRIX.md).
 
 Planned, not shipped:
 
+- **F20 browser-local playground**: blocked on a maintainer decision (Pyodide vs a JavaScript port vs a local server) and on D-04; see [PLAYGROUND_DESIGN](development/PLAYGROUND_DESIGN.md).
+- **Bounded regex execution** (`re2` bindings as an extra, or a worker with a time budget) to replace the parse-tree filter before accepting contracts from untrusted sources (D-16).
+- Research directions for the pattern learner: grammar induction, a minimum-description-length criterion for generalisation levels, probabilistic generalisation with calibrated confidence, a truly online update.
+- Verifying the GitHub Action on a hosted runner, and publishing it as a separate action repository if wanted.
 - Faster execution (vectorised paths for pandas/Arrow/Polars, incremental fingerprints, streaming beyond CSV).
 - Lighter `import veripattern` (lazy audit/leakage imports behind a compatibility test, decision D-04).
 - Real-world evaluation corpora and a head-to-head benchmark against Great Expectations, Pandera and Pydantic on equal workloads.
-- A narrower hexadecimal class for UUID-like segments, and dropping low-support noise alternatives when one format dominates (see the [accuracy report](benchmarks/pattern-inference-accuracy.md)).
+- A narrower hexadecimal class for UUID-like segments; handling of one extreme value inside the dominant structure.
 - Pandera, Pydantic and Open Data Contract Standard interoperability; DuckDB, SQLAlchemy, Hugging Face and Spark adapters.
-- Python 3.11-3.13 and Linux/macOS verification of the new layer in CI, mypy/pyright on the new modules.
+- Python 3.11-3.13 and Linux/macOS verification of the new layer in CI (a release blocker per the independent review), mypy/pyright on the new modules.
 
 ## Orchestration direction
 

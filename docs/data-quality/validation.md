@@ -38,7 +38,7 @@ Dataset `constraints=[...]`: `{"type": "unique", "columns": [...]}`, `{"type": "
 `{"type": "when", "if": {"column": "country", "equals": "US"}, "then": {"zip": {...}}}`, `{"type": "at_least_one", "columns": [...]}`,
 `{"type": "predicate", "columns": [...], "fn": callable}`.
 
-Unknown keys, invalid regexes, contradictory bounds and misspelled semantic names raise `ConfigurationError` with a suggestion (`min_lenght` -> *did you mean 'min_length'?*). A nested-quantifier regex such as `(a+)+` is rejected as a catastrophic-backtracking risk, and values over 10,000 characters are not regex-matched.
+Unknown keys, invalid regexes, contradictory bounds and misspelled semantic names raise `ConfigurationError` with a suggestion (`min_lenght` -> *did you mean 'min_length'?*). A regex that can backtrack exponentially is rejected before it runs: nested quantifiers such as `(a+)+` and repeated ambiguous alternation such as `(a|aa)+` or `(a|a)+` (decided from Python's own parse tree, so escapes and classes do not fool it; `(?:ORD|ORDER)+` and `(?:\.(?:a|aa))*` are accepted because every repetition is anchored by a distinct start or delimiter). This is a conservative filter, not a proof: other ambiguous shapes may exist, and Python's `re` has no timeout. Values over 10,000 characters are not regex-matched.
 
 ## Strictness and severity
 

@@ -1,0 +1,79 @@
+name: "VeriPattern Data Quality Check"
+description: "Validate a dataset against an approved data contract (and optionally diff it against a previous version) with VeriPattern. Not verified on GitHub-hosted runners yet."
+inputs:
+  dataset:
+    description: "Path to the dataset (.csv, .tsv, .json, .jsonl, .parquet)"
+    required: true
+  contract:
+    description: "Path to an approved data contract (.yaml, .yml, .json)"
+    required: true
+  package-version:
+    description: "Exact published VeriPattern version to install (e.g. 0.13.0)"
+    required: true
+  fail-on:
+    description: "Lowest issue severity that fails the step: none, info, warning, error, critical"
+    required: false
+    default: "error"
+  strict:
+    description: "Forbid type coercion and unexpected columns"
+    required: false
+    default: "false"
+  require-approved:
+    description: "Fail when the contract still has unapproved inferred constraints. Needs a VeriPattern release newer than 0.13.0."
+    required: false
+    default: "false"
+  report-path:
+    description: "Where to write the validation report (JSON)"
+    required: false
+    default: "veripattern-validation.json"
+  previous-dataset:
+    description: "Optional earlier version of the dataset to diff against (needs a release newer than 0.13.0, which adds `veripattern diff`)"
+    required: false
+    default: ""
+  key:
+    description: "Row key column for the diff (optional; enables 'rows modified')"
+    required: false
+    default: ""
+  fail-on-breaking:
+    description: "Fail when the diff finds a breaking change (only with previous-dataset)"
+    required: false
+    default: "false"
+  diff-report-path:
+    description: "Where to write the diff report (JSON)"
+    required: false
+    default: "veripattern-diff.json"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Validate dataset against the contract
+      shell: bash
+      env:
+        VP_DATASET: ${{ inputs.dataset }}
+        VP_CONTRACT: ${{ inputs.contract }}
+        VP_VERSION: ${{ inputs.package-version }}
+        VP_FAIL_ON: ${{ inputs.fail-on }}
+        VP_STRICT: ${{ inputs.strict }}
+        VP_REQUIRE_APPROVED: ${{ inputs.require-approved }}
+        VP_REPORT: ${{ inputs.report-path }}
+        VP_PREVIOUS: ${{ inputs.previous-dataset }}
+        VP_KEY: ${{ inputs.key }}
+        VP_FAIL_BREAKING: ${{ inputs.fail-on-breaking }}
+        VP_DIFF_REPORT: ${{ inputs.diff-report-path }}
+      run: |
+        set -e
+        [[ "$VP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]+[0-9]+)?$ ]] || { echo "Set package-version to an exact released version."; exit 2; }
+        case "$VP_FAIL_ON" in none|info|warning|error|critical) ;; *) echo "fail-on must be none, info, warning, error or critical."; exit 2;; esac
+        python -m pip install "veripattern[dq]==$VP_VERSION"
+        ARGS=(dq validate "$VP_DATASET" --contract "$VP_CONTRACT" --fail-on "$VP_FAIL_ON" --format json --output "$VP_REPORT")
+        if [ "$VP_STRICT" = "true" ]; then ARGS+=(--strict); fi
+        if [ "$VP_REQUIRE_APPROVED" = "true" ]; then ARGS+=(--require-approved); fi
+        STATUS=0
+        veripattern "${ARGS[@]}" || STATUS=$?
+        if [ -n "$VP_PREVIOUS" ]; then
+          DARGS=(diff "$VP_PREVIOUS" "$VP_DATASET" --format json --output "$VP_DIFF_REPORT")
+          if [ -n "$VP_KEY" ]; then DARGS+=(--key "$VP_KEY"); fi
+          if [ "$VP_FAIL_BREAKING" = "true" ]; then DARGS+=(--fail-on-breaking); fi
+          veripattern "${DARGS[@]}" || { D=$?; if [ "$STATUS" -eq 0 ]; then STATUS=$D; fi; }
+        fi
+        exit "$STATUS"

@@ -133,11 +133,28 @@ class ValidationResult:
     stopped_early: bool = False
     kind: str = "dataset"
     source: str = "validation"
+    unenforced_constraints: int = 0  # inferred contract constraints that were NOT enforced because nobody approved them
     _explanation_override: str | None = None
 
     @property
     def valid(self) -> bool:
         return self.errors == 0
+
+    @property
+    def fully_enforced(self) -> bool:
+        """False when the checks that ran were incomplete because unapproved (inferred) constraints were skipped."""
+        return self.unenforced_constraints == 0
+
+    @property
+    def status(self) -> str:
+        """``invalid``, ``valid`` or ``valid_with_unenforced_constraints``.
+
+        ``valid`` keeps its original meaning (no error-level issue). ``status`` adds the distinction the review asked for:
+        a contract that still has unapproved proposals can report ``valid=True`` only because those checks never ran.
+        """
+        if self.errors:
+            return "invalid"
+        return "valid" if self.fully_enforced else "valid_with_unenforced_constraints"
 
     @property
     def explanation(self) -> str:
@@ -175,6 +192,7 @@ class ValidationResult:
             "issues_stored": len(self.issues),
             "issues_truncated": self.issues_truncated,
             "stopped_early": self.stopped_early,
+            "unenforced_constraints": self.unenforced_constraints,
         }
 
     def __bool__(self) -> bool:  # `if result:` reads as "is valid"
@@ -183,6 +201,7 @@ class ValidationResult:
     def to_dict(self, *, include_values: bool = False) -> dict[str, Any]:
         return {
             "valid": self.valid,
+            "status": self.status,
             "summary": to_jsonable(self.summary),
             "explanation": self.explanation,
             "issues": [i.to_dict(include_values=include_values) for i in self.issues],
@@ -208,7 +227,7 @@ class ValidationResult:
         print(self.format(limit=limit))
 
     def format(self, limit: int = 10) -> str:
-        lines = [f"Valid: {self.valid}", self.explanation]
+        lines = [f"Valid: {self.valid}" + ("" if self.fully_enforced else f" (but {self.unenforced_constraints} inferred constraint(s) were not enforced: status={self.status})"), self.explanation]
         for issue in self.issues[:limit]:
             where = "".join(
                 [f" column={issue.column}" if issue.column else "", f" row={issue.row}" if issue.row is not None else ""]

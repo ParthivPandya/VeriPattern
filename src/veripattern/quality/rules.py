@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from veripattern.core.exceptions import ConfigurationError
+from veripattern.quality.regex_safety import unsafe_regex_reason
 from veripattern.quality.results import IssueCode, Severity
 from veripattern.quality.values import is_empty, is_missing, is_non_finite, type_name
 
@@ -51,7 +52,6 @@ CHARSETS: dict[str, Callable[[str], bool]] = {
 _INT_RE = re.compile(r"[+-]?[0-9]+")
 _FLOAT_RE = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 _NAME_RE = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?")
-_NESTED_QUANTIFIER = re.compile(r"\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\d+,\d*\})")
 MAX_PATTERN_LENGTH = 2000
 MAX_REGEX_INPUT_LENGTH = 10_000
 
@@ -289,6 +289,12 @@ class CompiledRule:
         if pattern is None:
             return
         if isinstance(pattern, re.Pattern):
+            if isinstance(pattern.pattern, str):  # compiled objects (used by contracts) get the same hazard check as strings
+                if len(pattern.pattern) > MAX_PATTERN_LENGTH:
+                    raise ConfigurationError(f"Regex for {self.label!r} is {len(pattern.pattern)} characters; the limit is {MAX_PATTERN_LENGTH}.")
+                hazard = unsafe_regex_reason(pattern.pattern)
+                if hazard:
+                    raise ConfigurationError(f"Regex {pattern.pattern!r} for {self.label!r} {hazard}.")
             self._regex, self._pattern_source = pattern, pattern.pattern
             return
         if not isinstance(pattern, str):
@@ -306,11 +312,9 @@ class CompiledRule:
                 )
         if len(pattern) > MAX_PATTERN_LENGTH:
             raise ConfigurationError(f"Regex for {self.label!r} is {len(pattern)} characters; the limit is {MAX_PATTERN_LENGTH}.")
-        if _NESTED_QUANTIFIER.search(pattern):
-            raise ConfigurationError(
-                f"Regex {pattern!r} for {self.label!r} contains a nested quantifier such as '(a+)+', which can cause "
-                "catastrophic backtracking. Rewrite it without nested repetition."
-            )
+        hazard = unsafe_regex_reason(pattern)
+        if hazard:
+            raise ConfigurationError(f"Regex {pattern!r} for {self.label!r} {hazard}.")
         try:
             self._regex = re.compile(pattern)
         except re.error as exc:
