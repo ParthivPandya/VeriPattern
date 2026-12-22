@@ -55,7 +55,7 @@ No AI client is shipped. The AI mode needs an explicitly supplied interpreter ob
 
 ## D-11 Version and release (PROPOSED)
 
-No version bump, tag, PyPI upload or push was performed. Suggested next version: **0.13.0** (new features, no breaking changes). Release notes are in `CHANGELOG.md` under "Unreleased".
+**Decided by the maintainer (2026-12-22): release 0.14.0** as a normal release. The `v0.13.0` GitHub pre-release never reached PyPI (its tag pointed at the 0.12.0 commit). The independent review advised against presenting the data-quality layer as stable, so the README keeps the Beta label.
 
 ## D-12 Python 3.11-3.13 not executed locally (OPEN)
 

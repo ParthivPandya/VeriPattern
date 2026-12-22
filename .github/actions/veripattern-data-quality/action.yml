@@ -8,7 +8,7 @@ inputs:
     description: "Path to an approved data contract (.yaml, .yml, .json)"
     required: true
   package-version:
-    description: "Exact published VeriPattern version to install (e.g. 0.13.0)"
+    description: "Exact published VeriPattern version to install (e.g. 0.14.0)"
     required: true
   fail-on:
     description: "Lowest issue severity that fails the step: none, info, warning, error, critical"
@@ -19,7 +19,7 @@ inputs:
     required: false
     default: "false"
   require-approved:
-    description: "Fail when the contract still has unapproved inferred constraints. Needs a VeriPattern release newer than 0.13.0."
+    description: "Fail when the contract still has unapproved inferred constraints. Needs VeriPattern 0.14.0 or newer."
     required: false
     default: "false"
   report-path:
@@ -27,7 +27,7 @@ inputs:
     required: false
     default: "veripattern-validation.json"
   previous-dataset:
-    description: "Optional earlier version of the dataset to diff against (needs a release newer than 0.13.0, which adds `veripattern diff`)"
+    description: "Optional earlier version of the dataset to diff against (needs VeriPattern 0.14.0 or newer, which adds `veripattern diff`)"
     required: false
     default: ""
   key:

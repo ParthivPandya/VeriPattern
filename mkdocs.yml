@@ -1,4 +1,4 @@
-site_name: VeriPattern Documentation (v0.13.0)
+site_name: VeriPattern Documentation (v0.14.0)
 site_description: Learn the structure of your data, generate validation rules automatically, and detect unexpected changes before they break AI and data pipelines. Also local-first ML leakage auditing and verified AutoML.
 site_url: https://parthivpandya.github.io/VeriPattern/
 repo_url: https://github.com/ParthivPandya/VeriPattern
@@ -54,7 +54,7 @@ nav:
       - Verified AutoML: AUTOML.md
       - Time-series and trading validation: TRADING.md
       - Generated Capabilities: GENERATED_CAPABILITIES.md
-  - Data Quality (new, unreleased):
+  - Data Quality (beta):
       - Overview: data-quality/index.md
       - Validation: data-quality/validation.md
       - Semantic patterns: data-quality/patterns.md

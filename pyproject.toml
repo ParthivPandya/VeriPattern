@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veripattern"
-version = "0.13.0"
+version = "0.14.0"
 description = "VeriPattern (formerly UPI) - Learn the structure of your data, generate validation rules automatically, and detect unexpected changes before they break AI and data pipelines (beta). Also verification-first ML: leakage auditing, leakage-aware AutoML and evidence packages. Reports NOT_EVALUATED when evidence is missing."
 readme = "README.md"
 keywords = ["data-quality", "data-validation", "data-contracts", "regex-inference", "schema-inference", "data-profiling", "drift-detection", "data-fingerprint", "ml-leakage", "llm-datasets"]

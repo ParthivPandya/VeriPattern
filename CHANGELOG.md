@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [0.14.0] - 2026-12-22
+
+First PyPI release since 0.11.0: it also delivers the 0.12.0 and 0.13.0 changes below, which were never published to PyPI.
 
 Added (all additive; names, CLI commands and file formats that existed in 0.13.0 keep working; behaviour changes are listed separately below):
 
@@ -20,7 +22,7 @@ Changed (corrections of wrong or unsafe results; see `docs/development/API_COMPA
 
 Measured, one machine, noisy (see `docs/performance.md`): `vp.diff` about 1.4-2.2 s for 10k rows and 7-10 s for 100k rows; synthetic generation about 1 s for 10k rows and 6-11 s for 100k rows. Two performance defects were found and fixed while measuring the generator.
 
-Known limits: all new evidence is synthetic and local (Windows, Python 3.14); 3.11-3.13 and Linux/macOS not run; the GitHub Action and the `--require-approved` / diff inputs need a release newer than 0.13.0 to be usable from the action.
+Known limits: accuracy and performance evidence is synthetic and from one Windows machine; the GitHub Action has not been run in a workflow; its `require-approved` and diff inputs need 0.14.0 or newer.
 
 ## [0.13.0] - 2026-12-22 - data-quality layer
 

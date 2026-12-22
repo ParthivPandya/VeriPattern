@@ -31,7 +31,7 @@ Obligations (all verified by the existing 173 baseline tests still passing plus 
 
 None.
 
-## Behaviour changes after 0.13.0 (session 4, unreleased)
+## Behaviour changes in 0.14.0
 
 No name was removed or renamed, but the following existing behaviours changed. They correct wrong or unsafe results; maintainers should read them before releasing.
 

@@ -2,13 +2,10 @@ import json
 
 import numpy as np
 import pandas as pd
-from typer.testing import CliRunner
+import pytest
 
 import veripattern.validation as vv
 from veripattern import TradingDaySplit, build_intraday_windows
-from veripattern.cli.main import app
-
-runner = CliRunner()
 
 
 def _bars(days=12, per_day=20, seed=0):
@@ -54,6 +51,9 @@ def _trades(seed, edge, days=40, per_day=8):
 
 
 def test_cli_trading_commands(tmp_path):
+    runner = pytest.importorskip("typer.testing").CliRunner()
+    from veripattern.cli.main import app
+
     a, b, bad = tmp_path / "a.csv", tmp_path / "b.csv", tmp_path / "bad.csv"
     _trades(1, 1.0).to_csv(a, index=False)
     _trades(2, 1.0).to_csv(b, index=False)

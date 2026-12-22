@@ -1,4 +1,4 @@
-# Feature Support Matrix (`veripattern v0.13.0`)
+# Feature Support Matrix (`veripattern v0.14.0`)
 
 > **Transparency Notice:** Maturity classifications remain strictly separated (`Implemented`, `Unit/CI Tested`, `Benchmarked`, `Independently Reviewed`, `Production Proven`). See the [Trust & Evidence Center](TRUST_AND_EVIDENCE.md) for evidence details.
 

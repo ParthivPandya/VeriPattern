@@ -20,7 +20,7 @@
 
 ---
 
-> **Status: Beta (0.13.0 released; F15–F19 below are unreleased work on `main`).** The data-quality layer (F01–F19) has been exercised on **one OS and one Python version (Windows, 3.14)** and on **synthetic data**; the CI matrix for Python 3.11–3.14 on Linux, macOS and Windows is configured but its results for this layer are not recorded here. An [independent review](docs/reviews/INDEPENDENT_REVIEW.md) found and fixed a dozen defects and lists the open ones; it does **not** consider the layer production-ready. F20 (browser playground) is **not built**. Read [Known limits](#known-limits) before relying on it.
+> **Status: Beta (0.14.0).** The data-quality layer (F01–F19) has been tested on **Windows (Python 3.14)** and in CI on **Linux (Python 3.11–3.14)**, with **synthetic data** only. An [independent review](docs/reviews/INDEPENDENT_REVIEW.md) found and fixed a dozen defects and lists the open ones; it does **not** consider the layer production-ready. F20 (browser playground) is **not built**. Read [Known limits](#known-limits) before relying on it.
 
 ## How it works
 
@@ -95,7 +95,7 @@ chat = [{"messages": [{"role": "user", "content": f"hi {i}"}, {"role": "assistan
 print(vp.llm.validate_dataset(chat, format="chat").valid)
 ```
 
-Learn a pattern in plain English, diff two dataset versions, and generate test data (**F15–F17, unreleased since 0.13.0**):
+Learn a pattern in plain English, diff two dataset versions, and generate test data (**F15–F17, new in 0.14.0**):
 
 ```python
 import veripattern as vp
@@ -117,7 +117,7 @@ print(len(synthetic), synthetic.report.row_copies)  # 5 0
 
 ## Features F01–F20
 
-Everything below is local and deterministic, importable from `veripattern`, and **Beta**. Values are redacted in exports by default. F01–F14 shipped in 0.13.0; **F15–F19 are on `main` but not released**; F20 is not built.
+Everything below is local and deterministic, importable from `veripattern`, and **Beta**. Values are redacted in exports by default. F01–F19 are in 0.14.0; F20 is not built.
 
 | ID | Capability | What it gives you | Python | CLI |
 |---|---|---|---|---|
@@ -135,11 +135,11 @@ Everything below is local and deterministic, importable from `veripattern`, and 
 | **F12** | [Data contracts](docs/data-quality/contracts.md) | Infer a *proposal*, approve per constraint with reviewer and reason, YAML/JSON files, breaking-change diff between versions, JSON Schema export/import with a loss report | `contract.infer`, `Contract` | `contract infer\|approve\|validate\|diff\|json-schema` |
 | **F13** | [Explainable repair](docs/data-quality/repair.md) | Dry-run repair plans with reason, affected count, before/after examples, loss and reversibility; audit log and revert; never invents values, strips leading zeros or guesses ambiguous dates | `suggest_repairs` | `repair` |
 | **F14** | [Natural-language rules](docs/data-quality/nl-rules.md) | A documented grammar turns sentences into structured rules you can edit and approve; contradictions and ambiguity are reported; optional AI interpretation only through an interpreter you supply | `from_text` | - |
-| **F15** | [Pattern learner](docs/data-quality/learner.md) *(unreleased)* | An interpretable, LLM-free estimator: `fit`, `partial_fit`, `matches`, and `explain()` that describes each segment and separator in plain English. Not an online algorithm; evaluated on synthetic data only | `PatternLearner` | - |
-| **F16** | [Synthetic data from patterns](docs/data-quality/synthetic-data.md) *(unreleased)* | Deterministic test data from discovered formats, with an optional copy check against the original. Structure-faithful only, and **not a privacy guarantee** | `DiscoveryProfile.generate` | - |
-| **F17** | [Dataset diff](docs/data-quality/diff.md) *(unreleased)* | Rows added/removed/modified by key, columns, type and format changes, and a breaking-change classification; output is redacted by default | `diff` | `diff` |
-| **F18** | [scikit-learn step](docs/data-quality/sklearn.md) *(unreleased)* | `PatternValidator` validates each batch against approved structural expectations (supplied or learned with a named approver); ranges and allowed sets are opt-in | `veripattern.integrations.PatternValidator` | - |
-| **F19** | [GitHub Action](docs/data-quality/github-action.md) *(unreleased)* | A composite action that validates a dataset against a contract (optional diff). Tested against stubs; **not run on a GitHub runner** | - | - |
+| **F15** | [Pattern learner](docs/data-quality/learner.md) | An interpretable, LLM-free estimator: `fit`, `partial_fit`, `matches`, and `explain()` that describes each segment and separator in plain English. Not an online algorithm; evaluated on synthetic data only | `PatternLearner` | - |
+| **F16** | [Synthetic data from patterns](docs/data-quality/synthetic-data.md) | Deterministic test data from discovered formats, with an optional copy check against the original. Structure-faithful only, and **not a privacy guarantee** | `DiscoveryProfile.generate` | - |
+| **F17** | [Dataset diff](docs/data-quality/diff.md) | Rows added/removed/modified by key, columns, type and format changes, and a breaking-change classification; output is redacted by default | `diff` | `diff` |
+| **F18** | [scikit-learn step](docs/data-quality/sklearn.md) | `PatternValidator` validates each batch against approved structural expectations (supplied or learned with a named approver); ranges and allowed sets are opt-in | `veripattern.integrations.PatternValidator` | - |
+| **F19** | [GitHub Action](docs/data-quality/github-action.md) | A composite action that validates a dataset against a contract (optional diff). Tested against stubs; **not run on a GitHub runner** | - | - |
 | **F20** | [Browser playground](docs/development/PLAYGROUND_DESIGN.md) | **Not built.** Running the engine in the browser needs a decision between Pyodide, a JavaScript port and a local server, and depends on the import-weight issue (D-04) | - | - |
 
 ## Command line
@@ -152,7 +152,7 @@ veripattern contract approve proposal.yaml --by alice -o customers.yaml
 veripattern dq validate data.csv --contract customers.yaml --fail-on error
 veripattern fingerprint train.csv -o base.vpf
 veripattern dq compare base.vpf new.csv --fail-on high      # exit 1 when drift reaches "high"
-veripattern diff v1.csv v2.csv --key customer_id            # rows/columns/format changes (unreleased)
+veripattern diff v1.csv v2.csv --key customer_id            # rows/columns/format changes
 veripattern repair messy.csv                                # dry run; --apply --approve reversible -o clean.csv
 veripattern ml-check train.csv --target label --test test.csv
 veripattern llm-check train.jsonl --format chat --max-tokens 4096
@@ -172,7 +172,7 @@ veripattern llm-check train.jsonl --format chat --max-tokens 4096
 
 Read these before relying on the data-quality layer; the [limitations page](docs/data-quality/limitations.md) and the [independent review](docs/reviews/INDEPENDENT_REVIEW.md) have the full list.
 
-* **Verification scope.** Tested on Windows with Python 3.14 only. Accuracy figures (100 % recall/precision on [19 synthetic datasets](docs/benchmarks/pattern-inference-accuracy.md)) show the algorithm works on formats it was designed for and say nothing about real-world accuracy. No real-data corpus and no competitor benchmark exist yet.
+* **Verification scope.** Tested locally on Windows (Python 3.14) and in CI on Linux (Python 3.11–3.14). Accuracy figures (100 % recall/precision on [19 synthetic datasets](docs/benchmarks/pattern-inference-accuracy.md)) show the algorithm works on formats it was designed for and say nothing about real-world accuracy. No real-data corpus and no competitor benchmark exist yet.
 * **Inference is a suggestion.** Rare formats (under 2 % beside a 90 %+ format) are set aside as likely noise and reported, which helps from about a few hundred examples at 5 % junk; one extreme value inside the dominant structure can still widen a length range. Observed minimums/maximums are not business limits, and a semantic match checks format, not existence. A contract that still has unapproved proposals validates as `valid=True` but reports `status="valid_with_unenforced_constraints"` and a `RULES_NOT_APPROVED` warning; use `require_approved=True` / `--require-approved` for a hard gate.
 * **Untrusted inputs.** Contract and rule files are data and are never executed, but their regexes run in Python's `re`. Regexes are now checked at load time and for compiled patterns too (nested quantifiers and repeated ambiguous alternation such as `(a|aa)+` are rejected, decided from Python's parse tree), but this is a conservative filter, **not a proof**: other exponential shapes may exist and `re` has no timeout. **Do not load contract files from untrusted sources.**
 * **Performance.** Pure-Python loops: roughly 8–12k rows/s for validation and 1–2k rows/s for discovery and fingerprints on the reference machine, from a single run. `import veripattern` takes several seconds because the package imports the audit stack eagerly and has nine mandatory dependencies.
@@ -278,7 +278,7 @@ See the [CI gate guide](docs/CI_QUALITY_GATES.md) to start in report-only mode a
 
 ### 1. Installation
 
-> **Status:** Beta. Current release: `0.13.0`. It adds the **data-quality layer** (F01–F14, see [above](#features-f01f20) and its [known limits](#known-limits); F15–F19 are on `main` and unreleased) on top of the 0.12.0 trading-validation tools (`TradingDaySplit`, `cost_aware_placebo`, rule evidence bar and hypothesis registry, segmented drift, cross-index expectancy, report bundles) and the ML tools `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check` and `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover.
+> **Status:** Beta. Current release: `0.14.0`. It includes the **data-quality layer** (F01–F19, see [above](#features-f01f20) and its [known limits](#known-limits)) on top of the 0.12.0 trading-validation tools (`TradingDaySplit`, `cost_aware_placebo`, rule evidence bar and hypothesis registry, segmented drift, cross-index expectancy, report bundles) and the ML tools `automl`, `profile`, `dataset-readiness`, `model-compare`, `pattern-transfer`, `text-overlap`, `llm-config-check` and `evidence-card`. `automl` builds and verifies tabular classification and regression models today; see [Verified AutoML](docs/AUTOML.md) for what it does not cover.
 
 ```bash
 # Minimal local-first core (`veripattern.audit` + tabular/time-series engine)
@@ -566,7 +566,7 @@ VeriPattern/
     │   ├── quality/, patterns/, inference/, profiling/   # data quality: F01 validation + F06 adapters, F02 registry, F03/F05/F15 discovery, regex & learner, F04 profiling
     │   ├── fingerprinting/, monitoring/, contract/       # F11 fingerprints, F07 drift, F12 contracts
     │   ├── ml/, llm/, repair/, nlrules/, reporting/      # F08, F09, F13, F14 and HTML/Markdown reports
-    │   ├── diffing/, synthesis/, integrations/           # F17 dataset diff, F16 synthetic data, F18 scikit-learn step (unreleased)
+    │   ├── diffing/, synthesis/, integrations/           # F17 dataset diff, F16 synthetic data, F18 scikit-learn step
     │   └── analyze.py, sdk/, discovery/, dna/, packs/, storage/, api/, cli/ (quality.py, quality_ext.py = F10), mcp/
     └── upi/                    # Backward-compatible deprecation shim
 ```

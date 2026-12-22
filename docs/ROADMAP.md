@@ -29,9 +29,9 @@
   - Stable exported JSON Schemas (`schemas/`), `migrate_evidence_envelope()` + `check_schema_compatibility()`, `docs/COMPATIBILITY_POLICY.md`, `docs/EXTERNAL_REVIEW_PACKAGE.md`, and maintainer onboarding ladder (`docs/MAINTAINERS.md`).
   - *Externally gated before tagging `1.0.0`:* independent external scientific & security reviewer sign-off, onboarding additional active maintainers, external challenge/replication submissions, and PyPI Trusted Publishing.
 
-## Data-quality layer (0.13.0 released as Beta; later work unreleased)
+## Data-quality layer (Beta, 0.14.0)
 
-Released in 0.13.0 and implemented since, all locally tested and none verified beyond Windows / Python 3.14: pattern/rule validation, semantic pattern registry (39 built-ins), regex inference and discovery, profiling, dataset fingerprints and drift, data contracts (inferred vs approved), ML-readiness and LLM-dataset checks, repair suggestions, natural-language rules and the matching CLI. Unreleased since 0.13.0: pattern learner (F15), dataset diff (F17), synthetic data (F16), scikit-learn step (F18), a GitHub Action (F19, not run on a runner), a regex execution guard, a contract enforcement status and noise handling in inference. Status per feature: [FEATURE_MATRIX](development/FEATURE_MATRIX.md).
+In 0.14.0, tested on synthetic data only: pattern/rule validation, semantic pattern registry (39 built-ins), regex inference and discovery, profiling, dataset fingerprints and drift, data contracts (inferred vs approved), ML-readiness and LLM-dataset checks, repair suggestions, natural-language rules and the matching CLI. Also new in 0.14.0: pattern learner (F15), dataset diff (F17), synthetic data (F16), scikit-learn step (F18), a GitHub Action (F19, not run on a runner), a regex execution guard, a contract enforcement status and noise handling in inference. Status per feature: [FEATURE_MATRIX](development/FEATURE_MATRIX.md).
 
 Planned, not shipped:
 

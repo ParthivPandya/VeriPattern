@@ -197,7 +197,7 @@ RULES = {"id": {"pattern": r"CUS-[0-9]{6}"}, "age": {"type": "int", "min": 25, "
 
 def test_validation_is_identical_across_adapters():
     results = {name: validate(data, rules=RULES) for name, data in _frames().items()}
-    assert len(results) >= 3
+    assert len(results) >= 2  # records and pandas always; PyArrow and Polars only when installed (not core dependencies)
     baseline = results["records"]
     assert not baseline.valid
     for name, res in results.items():

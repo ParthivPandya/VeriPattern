@@ -32,5 +32,5 @@ Stated plainly, so you can decide what to rely on.
 * The deterministic natural-language grammar is limited and documented; anything else is reported as unsupported. AI mode needs an interpreter you provide; quality depends entirely on it, which is why every result needs approval.
 
 **Platform and verification**
-* Developed and tested on Windows with Python 3.14 only. Python 3.11-3.13 and Linux/macOS CI were not run locally (the repo's CI matrix covers them). mypy/pyright were not run on the new modules.
+* Developed on Windows with Python 3.14; CI runs the test suite on Linux with Python 3.11-3.14. mypy/pyright were not run on the new modules.
 * Adapters: lists of records, dict-of-columns, pandas, Polars, PyArrow, CSV/TSV/JSON/JSONL/Parquet/Excel (optional deps). No DuckDB, SQLAlchemy, Hugging Face `datasets` or Spark adapter; custom adapters via `register_adapter`.

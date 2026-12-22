@@ -18,6 +18,6 @@ No. Every public name, CLI command and output format that existed in 0.12 is unc
 
 **Are inferred rules enforced?** Never until approved (contracts, NL rules, repairs).
 
-**Which Python versions?** Package metadata supports 3.11+ (as in 0.12); local verification of the new layer was on 3.14 only.
+**Which Python versions?** 3.11+. CI runs the test suite on Linux with 3.11-3.14; development is on Windows with 3.14.
 
 **Where is the benchmark/accuracy evidence?** [performance](../performance.md) and [pattern inference accuracy](../benchmarks/pattern-inference-accuracy.md): measured on synthetic data, on one machine.
