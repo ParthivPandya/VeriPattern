@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -10,6 +11,9 @@ typer_testing = pytest.importorskip("typer.testing")
 from veripattern.cli.main import app
 
 runner = typer_testing.CliRunner()
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+# CI runners may force colour and an 80-column terminal, which splits option names like "--target" into styled fragments
+_PLAIN_ENV = {"NO_COLOR": "1", "TERM": "dumb", "COLUMNS": "200"}
 
 
 @pytest.fixture
@@ -21,7 +25,12 @@ def csv_file(tmp_path):
 
 
 def invoke(*args):
-    return runner.invoke(app, [str(a) for a in args])
+    return runner.invoke(app, [str(a) for a in args], env=_PLAIN_ENV)
+
+
+def plain(text: str) -> str:
+    """Help text without ANSI styling, so substring checks do not depend on the terminal."""
+    return _ANSI.sub("", text)
 
 
 def test_help_lists_new_commands_and_keeps_legacy_ones():
@@ -35,9 +44,9 @@ def test_help_lists_new_commands_and_keeps_legacy_ones():
 
 def test_legacy_validate_and_profile_signatures_are_untouched():
     legacy = invoke("validate", "--help")
-    assert "independent" in legacy.stdout
-    assert "--mode" not in legacy.stdout
-    assert "--target" in invoke("profile", "--help").stdout
+    assert "independent" in plain(legacy.stdout)
+    assert "--mode" not in plain(legacy.stdout)
+    assert "--target" in plain(invoke("profile", "--help").stdout)
 
 
 def test_scan_json_is_clean_machine_readable_stdout(csv_file):
